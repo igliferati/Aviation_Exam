@@ -1,0 +1,2562 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avionics Exam Trainer — EASA IR &amp; ATPL CBT Emulator</title>
+  <style>
+    /* =========================================================================
+       1. THEME TOKENS: LIGHT (CBT) & BLACK (COCKPIT) — ZERO NEON / ZERO SLOP
+       ========================================================================= */
+    :root,
+    [data-theme="light"] {
+      --bg-canvas: #F2F4F7;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --bg-hover: #EEF2F6;
+      --border: #D8DEE6;
+      --border-strong: #B8C4D4;
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+      --accent: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --accent-border: #BFDBFE;
+      --accent-text: #FFFFFF;
+      --ok: #15803D;
+      --ok-bg: #F0FDF4;
+      --ok-border: #BBF7D0;
+      --err: #B91C1C;
+      --err-bg: #FEF2F2;
+      --err-border: #FECACA;
+      --warn: #B45309;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+      --inst-bay: #1B1E23;
+      --inst-bay-border: #111317;
+      --inst-screw: #343A44;
+      --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="black"] {
+      --bg-canvas: #090A0C;
+      --bg-surface: #121417;
+      --bg-subtle: #181B20;
+      --bg-hover: #1E2229;
+      --border: #262A30;
+      --border-strong: #373D47;
+      --text-primary: #ECEFF4;
+      --text-secondary: #9CA3AF;
+      --text-muted: #8B949E;
+      --accent: #4A90E2;
+      --accent-soft: rgba(74, 144, 226, 0.14);
+      --accent-border: rgba(74, 144, 226, 0.4);
+      --accent-text: #FFFFFF;
+      --ok: #22C55E;
+      --ok-bg: rgba(34, 197, 94, 0.12);
+      --ok-border: rgba(34, 197, 94, 0.35);
+      --err: #EF4444;
+      --err-bg: rgba(239, 68, 68, 0.12);
+      --err-border: rgba(239, 68, 68, 0.35);
+      --warn: #E5A93C;
+      --warn-bg: rgba(229, 169, 60, 0.12);
+      --warn-border: rgba(229, 169, 60, 0.35);
+      --inst-bay: #060708;
+      --inst-bay-border: #22262C;
+      --inst-screw: #23272F;
+      --shadow-card: none;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mono { font-family: var(--font-mono); }
+    .hidden { display: none !important; }
+
+    /* =========================================================================
+       2. TOP HEADER, THEME SWITCHER & NAVIGATION
+       ========================================================================= */
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented Controls (Theme, Nav, Filters) */
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-label {
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 7px;
+      text-transform: uppercase;
+    }
+
+    .seg-btn {
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .seg-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .mode-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.12s;
+    }
+
+    .mode-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .mode-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    /* Compact Session Telemetry */
+    .telemetry-inline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .tele-item strong {
+      color: var(--text-primary);
+      margin-left: 3px;
+    }
+
+    .btn-ghost {
+      padding: 4px 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+    .btn-ghost:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    /* =========================================================================
+       3. MAIN LAYOUT & CARDS
+       ========================================================================= */
+    .container {
+      max-width: 1260px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filters-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+    .check-inline input { accent-color: var(--accent); }
+
+    /* Timer */
+    .timer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .timer-readout {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      min-width: 66px;
+      text-align: center;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+    .timer-readout.warn { color: var(--warn); border-color: var(--warn-border); background: var(--warn-bg); }
+    .timer-readout.crit { color: var(--err); border-color: var(--err-border); background: var(--err-bg); }
+
+    .timer-bar {
+      width: 100%;
+      height: 5px;
+      background: var(--bg-subtle);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transition: width 0.12s linear, background-color 0.2s;
+    }
+
+    /* Two-Column Workspace */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Question & Options */
+    .q-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .q-num {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .q-prompt {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .val-mono {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .status-banner {
+      padding: 10px 13px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .status-banner.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .status-banner.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+    .status-banner.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .options-grid.single-col { grid-template-columns: 1fr; }
+
+    .opt-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      padding: 11px 13px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .opt-key {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .opt-text {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .opt-btn.selected { background: var(--accent-soft); border-color: var(--accent); }
+    .opt-btn.opt-ok { background: var(--ok-bg); border-color: var(--ok); }
+    .opt-btn.opt-err { background: var(--err-bg); border-color: var(--err); }
+    .opt-btn.opt-dim { opacity: 0.45; }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid currentColor;
+      opacity: 0.7;
+    }
+
+    /* =========================================================================
+       4. RECESSED COCKPIT INSTRUMENT BAY (REALISTIC PANEL CUTOUT)
+       ========================================================================= */
+    .inst-panel-card {
+      padding: 12px;
+    }
+
+    .inst-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .inst-bay {
+      position: relative;
+      background: var(--inst-bay);
+      border: 1px solid var(--inst-bay-border);
+      border-radius: 8px;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Subtle Bezel Screw-Head Details */
+    .inst-bay::before,
+    .inst-bay::after {
+      content: "";
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--inst-screw);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.08), inset 0 1px 1px rgba(0,0,0,0.6);
+      top: 8px;
+    }
+    .inst-bay::before { left: 8px; }
+    .inst-bay::after { right: 8px; }
+
+    .svg-gauge {
+      width: 100%;
+      max-width: 310px;
+      aspect-ratio: 1 / 1;
+      user-select: none;
+    }
+
+    .dual-gauge {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: center;
+    }
+
+    .three-pack {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: center;
+      justify-items: center;
+    }
+    .three-pack-top {
+      grid-column: 1 / -1;
+      width: 56%;
+      max-width: 195px;
+    }
+
+    .rot-card {
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 180px 180px;
+    }
+
+    .inst-bay-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #272B33;
+      border: 1px solid #3C4350;
+      color: #ECEFF4;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+    .inst-bay-btn:hover { background: #323842; }
+
+    /* Shortcut & Visualizer Panels */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .shortcut-body {
+      font-size: 13.5px;
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chip-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .viz-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .viz-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .viz-box-head {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       5. EXAM MODE STYLES
+       ========================================================================= */
+    .exam-cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .exam-cat-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .exam-cat-item:hover { border-color: var(--accent); }
+    .exam-cat-item input { margin-top: 3px; accent-color: var(--accent); }
+
+    .exam-report-banner {
+      padding: 16px 18px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .exam-report-banner.pass { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .exam-report-banner.fail { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+
+    .exam-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+    .exam-table th, .exam-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .exam-table th { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+
+    .review-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 14px;
+    }
+    .r-chip {
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+    .r-chip.ok { border-color: var(--ok-border); color: var(--ok); }
+    .r-chip.bad { border-color: var(--err-border); color: var(--err); }
+    .r-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    footer {
+      max-width: 1260px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px 16px 18px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .options-grid { grid-template-columns: 1fr; }
+      .q-prompt { font-size: 15.5px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       HEADER: BRAND + THEME TOGGLE + MODE NAVIGATION + TELEMETRY
+       ========================================================================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polygon points="12 4 14.5 13 12 11.5 9.5 13 12 4" fill="currentColor"></polygon>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Avionics Exam Trainer</div>
+            <div class="brand-sub">EASA IR / ATPL • CBT &amp; EFB SIMULATOR</div>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <div class="seg-group" id="theme-toggle" aria-label="Color theme">
+            <button class="seg-btn active" data-theme-val="light">Light (CBT)</button>
+            <button class="seg-btn" data-theme-val="black">Black (Cockpit)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mode-nav">
+        <nav class="mode-tabs" id="mode-nav">
+          <button class="mode-btn active" data-mode="rbi">RBI (QDM/QDR)</button>
+          <button class="mode-btn" data-mode="interceptions">Interceptions</button>
+          <button class="mode-btn" data-mode="holdings">Holdings</button>
+          <button class="mode-btn" data-mode="wind">Wind &amp; Track</button>
+          <button class="mode-btn" data-mode="math">Mental Math</button>
+          <button class="mode-btn" data-mode="exam">Exam Mode</button>
+        </nav>
+
+        <div class="telemetry-inline" id="practice-telemetry">
+          <span class="tele-item">ACC:<strong id="stat-acc">—%</strong></span>
+          <span class="tele-item">STREAK:<strong id="stat-streak">0</strong></span>
+          <span class="tele-item">AVG:<strong id="stat-avg">—s</strong></span>
+          <button class="btn-ghost" id="btn-reset-stats">RESET</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN WORKSPACE
+       ========================================================================= -->
+  <main class="container">
+
+    <!-- ==================== PRACTICE WORKSPACE ==================== -->
+    <div id="practice-workspace" class="stack">
+      <section class="card controls-bar">
+        <div class="controls-row">
+          <div class="filters-wrap" id="subfilters-container"></div>
+          <div class="timer-wrap">
+            <div class="seg-group" id="timer-presets"></div>
+            <div class="timer-readout" id="timer-display">0:30</div>
+          </div>
+        </div>
+        <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+      </section>
+
+      <section class="workspace-grid">
+        <!-- LEFT: Question, Options, Shortcut -->
+        <div class="stack">
+          <div class="card">
+            <div class="q-meta">
+              <span class="badge" id="q-badge">RBI • QDM</span>
+              <span class="q-num" id="q-num">QUESTION #1</span>
+            </div>
+            <div class="q-prompt" id="q-prompt">Loading...</div>
+            <div class="status-banner hidden" id="status-banner">
+              <span id="status-text"></span>
+              <span class="mono" id="status-elapsed"></span>
+            </div>
+            <div class="options-grid" id="options-grid"></div>
+            <div class="actions-row">
+              <button class="btn-secondary" id="btn-peek">Show Shortcut</button>
+              <button class="btn-primary" id="btn-next">
+                <span>Next Question</span>
+                <span class="kbd">ENTER</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card hidden" id="shortcut-panel">
+            <div class="section-head">
+              <span>Cockpit Shortcut &amp; Step-by-Step</span>
+              <span>EXAM METHOD</span>
+            </div>
+            <div class="shortcut-body" id="shortcut-body"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Recessed Instrument Bay -->
+        <div class="card inst-panel-card">
+          <div class="inst-header">
+            <span id="inst-title">FIXED-CARD ADF (RBI)</span>
+            <span class="mono" id="inst-tag" style="font-weight:700;">CARD: FIXED</span>
+          </div>
+          <div class="inst-bay" id="instrument-stage"></div>
+        </div>
+      </section>
+
+      <!-- Full-Width Post-Answer Visualizer -->
+      <section class="card hidden" id="visualizer-panel">
+        <div class="section-head">
+          <span id="viz-title">TACTICAL VISUALIZER</span>
+          <button class="btn-ghost" id="btn-replay-viz">REPLAY (R)</button>
+        </div>
+        <div id="visualizer-content"></div>
+      </section>
+    </div>
+
+    <!-- ==================== EXAM MODE WORKSPACE ==================== -->
+    <div id="exam-workspace" class="stack hidden">
+
+      <!-- 1. Exam Setup -->
+      <section class="card" id="exam-setup-view">
+        <div class="section-head">
+          <span>Mock Exam Configuration</span>
+          <span>EASA PASS MARK: 75%</span>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-secondary);">
+          Select any combination of the 7 granular exam topics below. Explanations and visualizers are hidden during the exam and unlocked in the interactive post-exam review.
+        </p>
+
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">
+          <button class="btn-ghost" id="btn-ex-all">Select All</button>
+          <button class="btn-ghost" id="btn-ex-ndb">NDB Focus</button>
+          <button class="btn-ghost" id="btn-ex-vor">VOR Focus</button>
+          <button class="btn-ghost" id="btn-ex-clear">Clear</button>
+        </div>
+
+        <div class="exam-cat-grid" id="exam-cat-grid">
+          <label class="exam-cat-item"><input type="checkbox" value="rbi" checked /><div><div style="font-weight:600;font-size:13px;">RBI (QDM / QDR)</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 0:30</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="int_ndb" checked /><div><div style="font-weight:600;font-size:13px;">Interceptions — NDB</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 1:50</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="int_vor" checked /><div><div style="font-weight:600;font-size:13px;">Interceptions — VOR</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 1:50</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="hold_ndb" checked /><div><div style="font-weight:600;font-size:13px;">Holdings — NDB</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 1:30</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="hold_vor" checked /><div><div style="font-weight:600;font-size:13px;">Holdings — VOR</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 1:30</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="wind" checked /><div><div style="font-weight:600;font-size:13px;">Wind &amp; Track</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 0:45</div></div></label>
+          <label class="exam-cat-item"><input type="checkbox" value="math" /><div><div style="font-weight:600;font-size:13px;">Mental Math</div><div class="mono" style="font-size:11px;color:var(--text-muted);">Timer: 0:20</div></div></label>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <div class="seg-group" id="exam-count-seg">
+              <span class="seg-label">Questions</span>
+              <button class="seg-btn" data-count="5">5</button>
+              <button class="seg-btn active" data-count="10">10</button>
+              <button class="seg-btn" data-count="15">15</button>
+              <button class="seg-btn" data-count="20">20</button>
+            </div>
+            <div class="seg-group" id="exam-timer-seg">
+              <span class="seg-label">Timer</span>
+              <button class="seg-btn active" data-etimer="authentic">Authentic Per-Category</button>
+              <button class="seg-btn" data-etimer="off">Off</button>
+            </div>
+          </div>
+          <button class="btn-primary" id="btn-start-exam">Start Timed Mock Exam</button>
+        </div>
+        <div id="exam-setup-err" class="hidden" style="color:var(--err); font-size:12.5px; margin-top:10px;">
+          Please select at least one exam category.
+        </div>
+      </section>
+
+      <!-- 2. Active Exam -->
+      <div id="exam-active-view" class="stack hidden">
+        <section class="card controls-bar">
+          <div class="controls-row">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="badge" id="exam-progress-badge">Q 1 / 10</span>
+              <span class="badge" id="exam-cat-badge">INTERCEPTIONS • NDB</span>
+            </div>
+            <div class="timer-wrap">
+              <button class="btn-ghost" id="btn-abort-exam">ABORT</button>
+              <div class="timer-readout" id="exam-timer-display">1:50</div>
+            </div>
+          </div>
+          <div class="timer-bar"><div class="timer-fill" id="exam-timer-fill"></div></div>
+        </section>
+
+        <section class="workspace-grid">
+          <div class="card">
+            <div class="q-prompt" id="exam-q-prompt"></div>
+            <div class="options-grid" id="exam-options-grid"></div>
+            <div class="actions-row" style="justify-content:flex-end;">
+              <button class="btn-primary" id="btn-exam-next" disabled>Next Question</button>
+            </div>
+          </div>
+          <div class="card inst-panel-card">
+            <div class="inst-header">
+              <span id="exam-inst-title">INSTRUMENT</span>
+              <span class="mono" id="exam-inst-tag" style="font-weight:700;">EXAM</span>
+            </div>
+            <div class="inst-bay" id="exam-instrument-stage"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 3. Exam Score Report & Interactive Review -->
+      <div id="exam-results-view" class="stack hidden">
+        <div class="exam-report-banner pass" id="exam-report-banner">
+          <div>
+            <div class="mono" style="font-size:11px; opacity:0.85;">EASA IR / ATPL MOCK EXAM REPORT</div>
+            <h2 id="exam-report-title" style="font-size:22px; font-weight:800; margin-top:2px;">PASSED — 80%</h2>
+          </div>
+          <div class="mono" style="display:flex; gap:16px; font-size:13px;">
+            <div>SCORE: <strong id="exam-res-score">8/10</strong></div>
+            <div>TOTAL: <strong id="exam-res-time">4:10</strong></div>
+            <div>AVG: <strong id="exam-res-avg">25.0s</strong></div>
+          </div>
+          <button class="btn-primary" id="btn-new-exam">New Mock Exam</button>
+        </div>
+
+        <section class="card">
+          <div class="section-head"><span>Per-Category Breakdown</span></div>
+          <div style="overflow-x:auto;">
+            <table class="exam-table">
+              <thead>
+                <tr><th>Category</th><th>Correct</th><th>Accuracy</th><th>Avg Time</th></tr>
+              </thead>
+              <tbody id="exam-cat-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <span>Interactive Question Review</span>
+            <div class="seg-group" id="review-filter-seg">
+              <button class="seg-btn active" data-rfilter="all">All</button>
+              <button class="seg-btn" data-rfilter="wrong">Incorrect Only</button>
+            </div>
+          </div>
+          <div class="review-chips" id="review-chips"></div>
+          <div id="review-detail" class="stack"></div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <span>KEYS: [1-4] Select Option • [ENTER / SPACE] Next Question • [R] Replay Animation / Rotate RBI</span>
+    <span>Avionics Exam Trainer • Zero-Dependency Local CBT</span>
+  </footer>
+
+  <script>
+    /* =========================================================================
+       1. AVIATION MATH HELPERS
+       ========================================================================= */
+    function norm360(deg) {
+      const m = ((Math.round(deg) % 360) + 360) % 360;
+      return m === 0 ? 360 : m;
+    }
+
+    function normSigned(deg) {
+      let d = ((Math.round(deg) + 540) % 360) - 180;
+      return d === -180 ? 180 : d;
+    }
+
+    function fmtDeg(deg) {
+      return String(norm360(deg)).padStart(3, '0') + '°';
+    }
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    const MODE_TIMER_PRESETS = {
+      rbi: [
+        { label: '15s', sec: 15 },
+        { label: '30s', sec: 30 },
+        { label: '45s', sec: 45 },
+        { label: 'Off', sec: 0 }
+      ],
+      interceptions: [
+        { label: '1:50 Exam', sec: 110 },
+        { label: '1:00 Fast', sec: 60 },
+        { label: '2:30', sec: 150 },
+        { label: 'Off', sec: 0 }
+      ],
+      holdings: [
+        { label: '1:30 Exam', sec: 90 },
+        { label: '0:45 Fast', sec: 45 },
+        { label: '2:00', sec: 120 },
+        { label: 'Off', sec: 0 }
+      ],
+      wind: [
+        { label: '30s', sec: 30 },
+        { label: '45s Exam', sec: 45 },
+        { label: '60s', sec: 60 },
+        { label: 'Off', sec: 0 }
+      ],
+      math: [
+        { label: '15s', sec: 15 },
+        { label: '20s Exam', sec: 20 },
+        { label: '30s', sec: 30 },
+        { label: 'Off', sec: 0 }
+      ]
+    };
+
+    const EXAM_CAT_META = {
+      rbi:      { label: 'RBI (QDM / QDR)',     timer: 30 },
+      int_ndb:  { label: 'Interceptions — NDB', timer: 110 },
+      int_vor:  { label: 'Interceptions — VOR', timer: 110 },
+      hold_ndb: { label: 'Holdings — NDB',      timer: 90 },
+      hold_vor: { label: 'Holdings — VOR',      timer: 90 },
+      wind:     { label: 'Wind & Track',        timer: 45 },
+      math:     { label: 'Mental Math',         timer: 20 }
+    };
+
+    /* =========================================================================
+       2. GLOBAL STATE
+       ========================================================================= */
+    const state = {
+      theme: localStorage.getItem('avionics_theme') || 'light',
+      mode: 'rbi',
+      timers: { rbi: 30, interceptions: 110, holdings: 90, wind: 45, math: 20 },
+      cfg: {
+        rbiPrecision: 5,
+        rbiAsk: 'both',        // 'both' | 'QDM' | 'QDR'
+        intAid: 'ndb',         // 'ndb' | 'vor' | 'mixed'
+        intDir: 'both',        // 'both' | 'outbound' | 'inbound'
+        intInst: 'auto',       // dynamic per aid
+        intDistractor: true,   // 2nd needle on RMI
+        holdAid: 'vor',        // 'ndb' | 'vor' | 'mixed'
+        holdTurn: 'both',      // 'both' | 'STD' | 'NON-STD'
+        holdInst: 'auto'       // dynamic per aid
+      },
+      practice: {
+        qCount: 0,
+        q: null,
+        answered: false,
+        startTime: 0,
+        timerId: null,
+        stats: { ok: 0, total: 0, streak: 0, ms: 0 }
+      },
+      exam: {
+        active: false,
+        count: 10,
+        timerMode: 'authentic', // 'authentic' | 'off'
+        questions: [],
+        records: [],
+        idx: 0,
+        selected: null,
+        startTime: 0,
+        timerId: null,
+        reviewFilter: 'all',
+        reviewIdx: 0
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    /* =========================================================================
+       3. THEME MANAGEMENT
+       ========================================================================= */
+    function applyTheme(t) {
+      state.theme = t === 'black' ? 'black' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('avionics_theme', state.theme);
+      $('theme-toggle').querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.themeVal === state.theme);
+      });
+    }
+
+    $('theme-toggle').querySelectorAll('.seg-btn').forEach(b => {
+      b.addEventListener('click', () => applyTheme(b.dataset.themeVal));
+    });
+    applyTheme(state.theme);
+
+    /* =========================================================================
+       4. QUESTION GENERATORS
+       ========================================================================= */
+
+    // --- 4A. RBI (QDM / QDR) ---
+    function genRBI(precision = state.cfg.rbiPrecision, askPref = state.cfg.rbiAsk) {
+      const steps = 360 / precision;
+      const hdg = norm360(randInt(1, steps) * precision);
+      const rb = norm360(randInt(1, steps) * precision);
+      const ask = askPref === 'both' ? (Math.random() < 0.5 ? 'QDM' : 'QDR') : askPref;
+      const qdm = norm360(hdg + rb);
+      const qdr = norm360(qdm + 180);
+      const correct = ask === 'QDM' ? qdm : qdr;
+      const recip = ask === 'QDM' ? qdr : qdm;
+
+      const set = new Set([correct, recip]);
+      const wrongSign = ask === 'QDM' ? norm360(hdg - rb) : norm360(hdg - rb + 180);
+      set.add(wrongSign);
+      set.add(rb);
+      for (const off of [15, -15, 30, -30, 45, -45]) {
+        if (set.size >= 4) break;
+        set.add(norm360(correct + off));
+      }
+
+      const options = shuffle(Array.from(set).slice(0, 4)).map(v => ({
+        value: String(v),
+        label: `${ask} ${fmtDeg(v)}`
+      }));
+
+      const tail = norm360(rb + 180);
+      const isRight = rb <= 180;
+      const leftOff = 360 - rb;
+      const qdmTrick = rb === 360
+        ? `Needle dead ahead → <strong>QDM = HDG = ${fmtDeg(qdm)}</strong>.`
+        : isRight
+          ? `Needle is <strong>${rb}° RIGHT</strong> of nose → ADD: ${fmtDeg(hdg)} + ${rb}° = <strong>${fmtDeg(qdm)}</strong>.`
+          : `Needle is <strong>${leftOff}° LEFT</strong> of nose (360° − ${rb}°) → SUBTRACT: ${fmtDeg(hdg)} − ${leftOff}° = <strong>${fmtDeg(qdm)}</strong>.`;
+      const recipTrick = qdm < 180
+        ? `${fmtDeg(qdm)} &lt; 180° → <strong>+200 − 20</strong> = <strong>${fmtDeg(qdr)}</strong>.`
+        : `${fmtDeg(qdm)} ≥ 180° → <strong>−200 + 20</strong> = <strong>${fmtDeg(qdr)}</strong>.`;
+
+      const shortcutHtml = `
+        <div class="chip-strip">
+          <span>HDG: <strong>${fmtDeg(hdg)}</strong></span>
+          <span>HEAD (RB): <strong>${fmtDeg(rb)}</strong></span>
+          <span>TAIL: <strong>${fmtDeg(tail)}</strong></span>
+        </div>
+        <div><strong>1. Fast QDM:</strong> ${qdmTrick}</div>
+        ${ask === 'QDR' ? `<div><strong>2. Fast QDR (±180°):</strong> ${recipTrick}</div>` : ''}
+        <div style="font-size:12px; color:var(--text-secondary);">Press <strong>Rotate Card to HDG (R)</strong> on the instrument to verify visually.</div>
+      `;
+
+      return {
+        category: 'rbi',
+        examCat: 'rbi',
+        badge: `RBI • ${ask}`,
+        instTitle: 'FIXED-CARD ADF (RBI)',
+        instTag: 'CARD: FIXED (N UP)',
+        prompt: `You fly on <span class="val-mono">HDG ${fmtDeg(hdg)}</span>. What is your <span class="val-mono">${ask}</span>?`,
+        hdg, rb, qdm, qdr, ask,
+        correctValue: String(correct),
+        correctDisplay: `${ask} ${fmtDeg(correct)}`,
+        options,
+        shortcutHtml
+      };
+    }
+
+    // --- 4B. INTERCEPTIONS (EXPLICIT NDB / VOR SPLIT + EXACT EASA GEOMETRY) ---
+    function genInterception(aidPref = state.cfg.intAid, dirPref = state.cfg.intDir, instPref = state.cfg.intInst, distractor = state.cfg.intDistractor) {
+      const aid = aidPref === 'mixed' ? (Math.random() < 0.5 ? 'ndb' : 'vor') : aidPref;
+      const isOutbound = dirPref === 'both' ? (Math.random() < 0.5) : (dirPref === 'outbound');
+
+      let inst = instPref;
+      if (aid === 'ndb') {
+        if (!['rmi_adf', 'di_rbi'].includes(inst)) inst = pick(['rmi_adf', 'di_rbi']);
+      } else {
+        if (!['rmi_vor', 'hsi', 'di_cdi'].includes(inst)) inst = pick(['rmi_vor', 'hsi', 'di_cdi']);
+      }
+
+      const hdg = norm360(randInt(1, 72) * 5);
+      const currentRadial = norm360(randInt(1, 72) * 5);
+      const currentQdm = norm360(currentRadial + 180);
+
+      let is45 = Math.random() < 0.5;
+      let mag;
+      if (isOutbound) {
+        mag = is45 ? randInt(3, 9) * 5 : randInt(11, 17) * 5; // [15..45] or [55..85]
+      } else {
+        mag = is45 ? randInt(3, 7) * 5 : randInt(10, 15) * 5; // [15..35] or [50..75]
+      }
+      const sign = Math.random() < 0.5 ? 1 : -1;
+      const dR = sign * mag;
+      const targetRadial = norm360(currentRadial + dR);
+      const targetInbound = norm360(targetRadial + 180);
+
+      const intTypeStr = is45 ? '45°' : '90°/45°';
+      const altTypeStr = is45 ? '90°/45°' : '45°';
+      const cutAngle = is45 ? 45 : 90;
+      const altAngle = is45 ? 90 : 45;
+
+      let initialTrk, wrongSideTrk, wrongAngleTrk, wrongTypeTrk;
+      if (isOutbound) {
+        initialTrk = norm360(targetRadial + sign * cutAngle);
+        wrongSideTrk = norm360(targetRadial - sign * cutAngle);
+        wrongAngleTrk = norm360(targetRadial + sign * altAngle);
+        wrongTypeTrk = norm360(targetRadial - sign * altAngle);
+      } else {
+        initialTrk = norm360(targetInbound - sign * cutAngle);
+        wrongSideTrk = norm360(targetInbound + sign * cutAngle);
+        wrongAngleTrk = norm360(targetInbound - sign * altAngle);
+        wrongTypeTrk = norm360(targetInbound + sign * altAngle);
+      }
+
+      const fmtOpt = (t, trk) => `Interception: ${t}, initial TRK: ${fmtDeg(trk)}`;
+      const correctLabel = fmtOpt(intTypeStr, initialTrk);
+
+      const optSet = new Set([
+        correctLabel,
+        fmtOpt(intTypeStr, wrongSideTrk),
+        fmtOpt(altTypeStr, wrongAngleTrk),
+        fmtOpt(altTypeStr, wrongTypeTrk)
+      ]);
+      for (const extra of [
+        fmtOpt(intTypeStr, norm360(initialTrk + 180)),
+        fmtOpt(altTypeStr, norm360(wrongAngleTrk + 180)),
+        fmtOpt('45°', norm360(initialTrk + 30)),
+        fmtOpt('90°/45°', norm360(initialTrk - 30))
+      ]) {
+        if (optSet.size >= 4) break;
+        optSet.add(extra);
+      }
+
+      const options = shuffle(Array.from(optSet).slice(0, 4)).map(lbl => ({
+        value: lbl,
+        label: lbl
+      }));
+
+      const otherQdm = norm360(currentQdm + pick([65, 95, 125, -75, -110]));
+      const rb = norm360(currentQdm - hdg);
+
+      const targetPhrase = aid === 'ndb'
+        ? (isOutbound ? `QDR ${fmtDeg(targetRadial)} from the NDB station` : `QDM ${fmtDeg(targetInbound)} to the NDB station`)
+        : (isOutbound ? `Radial ${fmtDeg(targetRadial)} outbound from the VOR station` : `Radial ${fmtDeg(targetRadial)} inbound (CRS ${fmtDeg(targetInbound)}) to the VOR station`);
+
+      const instTitles = {
+        rmi_adf: 'RMI — ADF (YELLOW NEEDLE)',
+        di_rbi:  'DI + FIXED-CARD RBI',
+        rmi_vor: 'RMI — VOR (GREEN DOUBLE)',
+        hsi:     'HSI (VOR + BEARING POINTER)',
+        di_cdi:  'DI + VOR CDI (OBS)'
+      };
+
+      const readHint = inst === 'rmi_adf'
+        ? `Read the <strong>YELLOW single arrow (ADF)</strong>: Head = QDM ${fmtDeg(currentQdm)}, Tail = QDR ${fmtDeg(currentRadial)}.`
+        : inst === 'di_rbi'
+          ? `HDG ${fmtDeg(hdg)} + RB ${fmtDeg(rb)} = QDM ${fmtDeg(currentQdm)} → Tail QDR = <strong>${fmtDeg(currentRadial)}</strong>.`
+          : inst === 'rmi_vor'
+            ? `Read the <strong>GREEN double hollow arrow (VOR)</strong>: Head = Inbound ${fmtDeg(currentQdm)}, Tail = Radial ${fmtDeg(currentRadial)}.`
+            : inst === 'hsi'
+              ? `HSI course set to ${fmtDeg(isOutbound ? targetRadial : targetInbound)}; green bearing pointer tail shows present Radial <strong>${fmtDeg(currentRadial)}</strong>.`
+              : `DI shows HDG ${fmtDeg(hdg)}; centered CDI with ${isOutbound ? 'FR' : 'TO'} flag shows present ${isOutbound ? 'Radial ' + fmtDeg(currentRadial) : 'Inbound ' + fmtDeg(currentQdm)}.`;
+
+      const cutRule = isOutbound
+        ? `Outbound rule: |Δ| = ${mag}° ${is45 ? '≤ 45° → <strong>45° interception</strong>' : '> 45° → <strong>90°/45° interception</strong>'}.`
+        : `Inbound rule: |Δ| = ${mag}° ${is45 ? '≤ 35° → <strong>45° interception</strong>' : '> 35° → <strong>90°/45° interception</strong>'}.`;
+
+      const dirRule = isOutbound
+        ? `<strong>Outbound (Pull Tail):</strong> Target ${fmtDeg(targetRadial)} is ${sign > 0 ? 'CW (+)' : 'CCW (−)'} from ${fmtDeg(currentRadial)} → ${fmtDeg(targetRadial)} ${sign > 0 ? '+' : '−'} ${cutAngle}° = <strong>${fmtDeg(initialTrk)}</strong>.`
+        : `<strong>Inbound (Push Head):</strong> Target Inbound ${fmtDeg(targetInbound)} is ${sign > 0 ? 'CW (+)' : 'CCW (−)'} from ${fmtDeg(currentQdm)} → ${fmtDeg(targetInbound)} ${sign > 0 ? '−' : '+'} ${cutAngle}° = <strong>${fmtDeg(initialTrk)}</strong>.`;
+
+      const shortcutHtml = `
+        <div class="chip-strip">
+          <span>AID: <strong>${aid.toUpperCase()}</strong></span>
+          <span>CURRENT ${isOutbound ? 'RADIAL/QDR' : 'QDM'}: <strong>${fmtDeg(isOutbound ? currentRadial : currentQdm)}</strong></span>
+          <span>TARGET: <strong>${fmtDeg(isOutbound ? targetRadial : targetInbound)}</strong></span>
+          <span>|Δ|: <strong>${mag}°</strong></span>
+        </div>
+        <div><strong>1. Instrument Read:</strong> ${readHint}</div>
+        <div><strong>2. Interception Type:</strong> ${cutRule}</div>
+        <div><strong>3. Initial Track:</strong> ${dirRule}</div>
+      `;
+
+      return {
+        category: 'interceptions',
+        examCat: aid === 'ndb' ? 'int_ndb' : 'int_vor',
+        badge: `INTERCEPTION • ${aid.toUpperCase()} • ${isOutbound ? 'OUTBOUND' : 'INBOUND'}`,
+        instTitle: instTitles[inst],
+        instTag: aid === 'ndb' ? 'NDB / ADF' : 'VOR',
+        prompt: `You have to intercept <span class="val-mono">${targetPhrase}</span>. What is the type of interception and initial track?`,
+        aid, isOutbound, inst, distractor, hdg, rb, currentRadial, currentQdm, targetRadial, targetInbound,
+        dR, sign, is45, intTypeStr, initialTrk, otherQdm,
+        correctValue: correctLabel,
+        correctDisplay: correctLabel,
+        options,
+        singleColOpts: true,
+        shortcutHtml
+      };
+    }
+
+    // --- 4C. HOLDINGS (EXPLICIT NDB / VOR SPLIT + EXACT ICAO DOC 8168) ---
+    function genHolding(aidPref = state.cfg.holdAid, turnPref = state.cfg.holdTurn, instPref = state.cfg.holdInst) {
+      const aid = aidPref === 'mixed' ? (Math.random() < 0.5 ? 'ndb' : 'vor') : aidPref;
+      const turn = turnPref === 'both' ? (Math.random() < 0.5 ? 'STD' : 'NON-STD') : turnPref;
+
+      let inst = instPref;
+      if (aid === 'ndb') {
+        if (!['rmi_adf', 'di_rbi'].includes(inst)) inst = pick(['rmi_adf', 'di_rbi']);
+      } else {
+        if (!['3pack', 'hsi', 'di_cdi'].includes(inst)) inst = pick(['3pack', 'hsi', 'di_cdi']);
+      }
+
+      const inbound = norm360(randInt(1, 72) * 5);
+      const outbound = norm360(inbound + 180);
+
+      // Exact ICAO Doc 8168: rel = (outbound - hdg + 360) % 360 (CW angle from nose to Outbound Track)
+      const bounds = turn === 'STD' ? [0, 70, 250, 360] : [0, 110, 290, 360];
+      let hdg, rel;
+      for (let t = 0; t < 200; t++) {
+        hdg = norm360(randInt(1, 72) * 5);
+        rel = (outbound - hdg + 360) % 360;
+        if (bounds.every(b => Math.abs(rel - b) >= 10)) break;
+      }
+
+      let entry, procDesc, teardropHdg;
+      if (turn === 'STD') {
+        if (rel < 70) {
+          entry = 'Teardrop entry';
+          teardropHdg = norm360(outbound - 30);
+          procDesc = `Cross ${aid.toUpperCase()} → fly <strong>${fmtDeg(teardropHdg)}</strong> (Outbound − 30°) for 1 min → turn <strong>RIGHT</strong> to intercept inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        } else if (rel > 250) {
+          entry = 'Parallel entry';
+          procDesc = `Cross ${aid.toUpperCase()} → fly Outbound <strong>${fmtDeg(outbound)}</strong> on non-holding side for 1 min → turn <strong>LEFT (&gt;180°)</strong> to intercept inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        } else {
+          entry = 'Direct entry';
+          procDesc = `Cross ${aid.toUpperCase()} → turn <strong>RIGHT</strong> onto Outbound <strong>${fmtDeg(outbound)}</strong> → fly 1 min → turn <strong>RIGHT</strong> onto inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        }
+      } else {
+        if (rel > 290) {
+          entry = 'Teardrop entry';
+          teardropHdg = norm360(outbound + 30);
+          procDesc = `Cross ${aid.toUpperCase()} → fly <strong>${fmtDeg(teardropHdg)}</strong> (Outbound + 30°) for 1 min → turn <strong>LEFT</strong> to intercept inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        } else if (rel < 110) {
+          entry = 'Parallel entry';
+          procDesc = `Cross ${aid.toUpperCase()} → fly Outbound <strong>${fmtDeg(outbound)}</strong> on non-holding side for 1 min → turn <strong>RIGHT (&gt;180°)</strong> to intercept inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        } else {
+          entry = 'Direct entry';
+          procDesc = `Cross ${aid.toUpperCase()} → turn <strong>LEFT</strong> onto Outbound <strong>${fmtDeg(outbound)}</strong> → fly 1 min → turn <strong>LEFT</strong> onto inbound <strong>${fmtDeg(inbound)}</strong>.`;
+        }
+      }
+
+      const instTitles = {
+        rmi_adf: 'RMI — ADF (YELLOW NEEDLE)',
+        di_rbi:  'DI + FIXED-CARD RBI',
+        '3pack': '3-PACK (DI + CDI + RMI)',
+        hsi:     'HSI (VOR)',
+        di_cdi:  'DI + VOR CDI (OBS)'
+      };
+
+      const turnText = turn === 'STD' ? 'STD (Right-hand)' : 'NON-STD (Left-hand)';
+      const shortcutHtml = `
+        <div class="chip-strip">
+          <span>APPROACH HDG: <strong>${fmtDeg(hdg)}</strong></span>
+          <span>INBOUND: <strong>${fmtDeg(inbound)}</strong></span>
+          <span>OUTBOUND: <strong>${fmtDeg(outbound)}</strong></span>
+        </div>
+        <div><strong>1. 70°/110° Heading-Card Trick:</strong> With your nose (<strong>${fmtDeg(hdg)}</strong>) at the top of the compass, locate Outbound <strong>${fmtDeg(outbound)}</strong>.</div>
+        <div><strong>2. Sector Check (${turn}):</strong> Outbound is <strong>${rel}° CW</strong> from your nose → <strong>${entry.toUpperCase()}</strong>.</div>
+        <div><strong>3. Procedure:</strong> ${procDesc}</div>
+      `;
+
+      return {
+        category: 'holdings',
+        examCat: aid === 'ndb' ? 'hold_ndb' : 'hold_vor',
+        badge: `HOLDING • ${aid.toUpperCase()} • ${turn}`,
+        instTitle: instTitles[inst],
+        instTag: turn === 'STD' ? 'RIGHT TURNS' : 'LEFT TURNS',
+        prompt: `You have to join a <span class="val-mono">${turnText}</span> holding over the <span class="val-mono">${aid.toUpperCase()}</span>, inbound <span class="val-mono">TRK ${fmtDeg(inbound)}</span>. What is the entry procedure?`,
+        aid, turn, inst, inbound, outbound, hdg, rel, entry, teardropHdg,
+        correctValue: entry,
+        correctDisplay: entry,
+        options: [
+          { value: 'Direct entry', label: 'Direct entry' },
+          { value: 'Teardrop entry', label: 'Teardrop entry' },
+          { value: 'Parallel entry', label: 'Parallel entry' }
+        ],
+        singleColOpts: true,
+        shortcutHtml
+      };
+    }
+
+    // --- 4D. WIND & TRACK (EXACT 1-IN-60 INTEGER DRIFT) ---
+    function genWind() {
+      const tas = pick([90, 100, 120, 150, 180]);
+      const hdg = norm360(randInt(1, 72) * 5);
+      const valid = [];
+      for (let x = 2; x <= 36; x++) {
+        const d = (x * 60) / tas;
+        if (Number.isInteger(d) && d >= 2 && d <= 12) valid.push({ xwc: x, drift: d });
+      }
+      const { xwc, drift } = pick(valid);
+      const side = Math.random() < 0.5 ? 'right' : 'left';
+      const isTail = Math.random() < 0.5;
+      const hwTw = randInt(2, 16);
+
+      const gs = isTail ? tas + hwTw : tas - hwTw;
+      const wrongGs = isTail ? tas - hwTw : tas + hwTw;
+      const trk = side === 'right' ? norm360(hdg - drift) : norm360(hdg + drift);
+      const wrongTrk = side === 'right' ? norm360(hdg + drift) : norm360(hdg - drift);
+
+      const fmtW = (g, t) => `GS: ${g} kts, TRK: ${fmtDeg(t)}`;
+      const correct = fmtW(gs, trk);
+
+      const shortcutHtml = `
+        <div class="chip-strip">
+          <span>HDG: <strong>${fmtDeg(hdg)}</strong></span>
+          <span>TAS: <strong>${tas} kts</strong></span>
+          <span>DRIFT: <strong>${drift}°</strong></span>
+        </div>
+        <div><strong>1. Ground Speed:</strong> ${isTail ? `Tailwind ADDS → ${tas} + ${hwTw} = <strong>${gs} kts</strong>` : `Headwind SUBTRACTS → ${tas} − ${hwTw} = <strong>${gs} kts</strong>`}.</div>
+        <div><strong>2. 1-in-60 Drift:</strong> (${xwc} × 60) ÷ ${tas} = <strong>${drift}°</strong>.</div>
+        <div><strong>3. Wind Push:</strong> Wind from your <strong>${side.toUpperCase()}</strong> pushes you <strong>${side === 'right' ? 'LEFT (−)' : 'RIGHT (+)'}</strong> → ${fmtDeg(hdg)} ${side === 'right' ? '−' : '+'} ${drift}° = <strong>${fmtDeg(trk)}</strong>.</div>
+      `;
+
+      return {
+        category: 'wind',
+        examCat: 'wind',
+        badge: 'WIND • GS & TRK',
+        instTitle: 'MENTAL WIND TRIANGLE (1-IN-60)',
+        instTag: 'EXACT DRIFT',
+        prompt: `You fly on <span class="val-mono">HDG ${fmtDeg(hdg)}</span>, <span class="val-mono">TAS ${tas} kts</span>. Cross wind component: <strong>${xwc} kts</strong> (from your ${side} hand), ${isTail ? 'Tail wind' : 'Head wind'} component: <strong>${hwTw} kts</strong>. What will be your GS and TRK?`,
+        hdg, tas, xwc, drift, side, isTail, hwTw, gs, trk,
+        correctValue: correct,
+        correctDisplay: correct,
+        options: shuffle([fmtW(gs, trk), fmtW(gs, wrongTrk), fmtW(wrongGs, trk), fmtW(wrongGs, wrongTrk)]).map(l => ({ value: l, label: l })),
+        shortcutHtml
+      };
+    }
+
+    // --- 4E. MENTAL MATH ---
+    function genMath() {
+      const sub = pick(['recip', 'wrap', 'intercept']);
+      let badge, prompt, correctVal, shortcutHtml, meta;
+
+      if (sub === 'recip') {
+        const base = norm360(randInt(1, 72) * 5);
+        correctVal = norm360(base + 180);
+        const askQdr = Math.random() < 0.5;
+        badge = 'MENTAL MATH • RECIPROCAL';
+        prompt = `Your ${askQdr ? 'QDM' : 'QDR'} is <span class="val-mono">${fmtDeg(base)}</span>. What is your <span class="val-mono">${askQdr ? 'QDR' : 'QDM'}</span>?`;
+        const rule = base < 180 ? `+200 − 20 = <strong>${fmtDeg(correctVal)}</strong>` : `−200 + 20 = <strong>${fmtDeg(correctVal)}</strong>`;
+        shortcutHtml = `<div><strong>±180° Trick:</strong> ${fmtDeg(base)} → ${rule}.</div>`;
+        meta = { a: fmtDeg(base), op: '± 180°' };
+      } else if (sub === 'wrap') {
+        const add = Math.random() < 0.5;
+        let hdg, delta;
+        if (add) {
+          hdg = norm360(randInt(54, 71) * 5);
+          delta = randInt(5, 24) * 5;
+          correctVal = norm360(hdg + delta);
+          const to360 = 360 - hdg;
+          shortcutHtml = `<div><strong>Bridge to 360°:</strong> ${fmtDeg(hdg)} + ${to360}° = 360°, then + ${delta - to360}° = <strong>${fmtDeg(correctVal)}</strong>.</div>`;
+        } else {
+          hdg = norm360(randInt(1, 18) * 5);
+          delta = randInt(Math.floor(hdg / 5) + 1, 24) * 5;
+          correctVal = norm360(hdg - delta);
+          shortcutHtml = `<div><strong>Bridge to 360°:</strong> −${hdg}° to 360°, then 360° − ${delta - hdg}° = <strong>${fmtDeg(correctVal)}</strong>.</div>`;
+        }
+        badge = 'MENTAL MATH • 360° WRAP';
+        prompt = `Calculate heading: <span class="val-mono">${fmtDeg(hdg)} ${add ? '+' : '−'} ${fmtDeg(delta)}</span> = ?`;
+        meta = { a: fmtDeg(hdg), op: `${add ? '+' : '−'}${delta}°` };
+      } else {
+        const qdr = norm360(randInt(1, 72) * 5);
+        const ang = pick([45, 90]);
+        const add = Math.random() < 0.5;
+        correctVal = norm360(add ? qdr + ang : qdr - ang);
+        badge = `MENTAL MATH • ±${ang}° CUT`;
+        prompt = `Target <span class="val-mono">QDR ${fmtDeg(qdr)}</span>. What is the <span class="val-mono">${add ? '+' : '−'}${ang}°</span> intercept track?`;
+        const hint = ang === 90 ? (add ? '+100 − 10' : '−100 + 10') : (add ? '+50 − 5' : '−50 + 5');
+        shortcutHtml = `<div><strong>Fast Cut:</strong> ${fmtDeg(qdr)} (${hint}) = <strong>${fmtDeg(correctVal)}</strong>.</div>`;
+        meta = { a: fmtDeg(qdr), op: `${add ? '+' : '−'}${ang}°` };
+      }
+
+      const opts = new Set([correctVal]);
+      for (const off of shuffle([10, -10, 20, -20, 180, 30, -30])) {
+        if (opts.size >= 4) break;
+        opts.add(norm360(correctVal + off));
+      }
+
+      return {
+        category: 'math',
+        examCat: 'math',
+        badge,
+        instTitle: 'COCKPIT ARITHMETIC',
+        instTag: 'RAPID DRILL',
+        prompt, meta,
+        correctValue: String(correctVal),
+        correctDisplay: fmtDeg(correctVal),
+        options: shuffle(Array.from(opts)).map(v => ({ value: String(v), label: fmtDeg(v) })),
+        shortcutHtml
+      };
+    }
+
+    function genByExamCat(ec) {
+      if (ec === 'rbi') return genRBI(5, 'both');
+      if (ec === 'int_ndb') return genInterception('ndb', 'both', 'auto', true);
+      if (ec === 'int_vor') return genInterception('vor', 'both', 'auto', false);
+      if (ec === 'hold_ndb') return genHolding('ndb', 'both', 'auto');
+      if (ec === 'hold_vor') return genHolding('vor', 'both', 'auto');
+      if (ec === 'wind') return genWind();
+      return genMath();
+    }
+
+    /* =========================================================================
+       5. ACCURATE SVG COCKPIT INSTRUMENTS
+       ========================================================================= */
+    function compassRoseSVG() {
+      let out = '';
+      for (let d = 0; d < 360; d += 5) {
+        const isCard = d % 90 === 0;
+        const isMaj = d % 10 === 0;
+        const len = isCard ? 18 : (isMaj ? 13 : 7);
+        const sw = isCard ? 2.4 : (isMaj ? 1.7 : 1.05);
+        const rad = (d - 90) * Math.PI / 180;
+        const x1 = 180 + 136 * Math.cos(rad), y1 = 180 + 136 * Math.sin(rad);
+        const x2 = 180 + (136 - len) * Math.cos(rad), y2 = 180 + (136 - len) * Math.sin(rad);
+        out += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#F3F4F6" stroke-width="${sw}" stroke-linecap="round"/>`;
+        if (d % 30 === 0) {
+          const map = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+          const lbl = map[d] || String(d / 10);
+          const lx = 180 + 106 * Math.cos(rad), ly = 180 + 106 * Math.sin(rad);
+          out += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="#F3F4F6" font-family="sans-serif" font-weight="700" font-size="${isCard ? 18 : 16}" text-anchor="middle" dominant-baseline="central" transform="rotate(${d} ${lx.toFixed(1)} ${ly.toFixed(1)})">${lbl}</text>`;
+        }
+      }
+      return out;
+    }
+
+    function svgRBI(rb, cardRot = 0, idPrefix = 'rbi') {
+      return `
+        <svg viewBox="0 0 360 360" style="width:100%;height:100%;display:block;">
+          <rect x="6" y="6" width="348" height="348" rx="18" fill="#1E2126" stroke="#363C46" stroke-width="2"/>
+          <text x="22" y="38" fill="#F97316" font-family="sans-serif" font-weight="800" font-size="17">ADF</text>
+          <circle cx="180" cy="180" r="149" fill="#14161A" stroke="#4B5563" stroke-width="2.5"/>
+          <circle cx="180" cy="180" r="140" fill="#07080A"/>
+          <g id="${idPrefix}-card" class="rot-card" style="transform:rotate(${cardRot}deg)">${compassRoseSVG()}</g>
+          <polygon points="180,54 170,37 190,37" fill="#F97316"/>
+          <g stroke="#F97316" stroke-width="2.4" stroke-linecap="round">
+            <line x1="180" y1="156" x2="180" y2="204"/>
+            <line x1="160" y1="178" x2="200" y2="178"/>
+            <line x1="172" y1="196" x2="188" y2="196"/>
+          </g>
+          <g transform="rotate(${rb} 180 180)">
+            <line x1="180" y1="286" x2="180" y2="80" stroke="#FACC15" stroke-width="4.5" stroke-linecap="round"/>
+            <polygon points="180,60 169,86 191,86" fill="#FACC15"/>
+            <circle cx="180" cy="180" r="5" fill="#111827" stroke="#FACC15" stroke-width="2"/>
+          </g>
+          <g transform="translate(46,314)">
+            <circle cx="0" cy="0" r="22" fill="#111317" stroke="#6B7280" stroke-width="2"/>
+            <text x="0" y="4" text-anchor="middle" fill="#FDBA74" font-family="sans-serif" font-weight="700" font-size="11.5">HDG</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function svgRMI(hdg, adfQdm, vorQdm) {
+      const adfRel = adfQdm != null ? (adfQdm - hdg + 360) % 360 : null;
+      const vorRel = vorQdm != null ? (vorQdm - hdg + 360) % 360 : null;
+      return `
+        <svg viewBox="0 0 360 360" style="width:100%;height:100%;display:block;">
+          <rect x="6" y="6" width="348" height="348" rx="18" fill="#1E2126" stroke="#363C46" stroke-width="2"/>
+          <text x="22" y="38" fill="#F97316" font-family="sans-serif" font-weight="800" font-size="17">RMI</text>
+          <circle cx="180" cy="180" r="149" fill="#14161A" stroke="#4B5563" stroke-width="2.5"/>
+          <circle cx="180" cy="180" r="140" fill="#07080A"/>
+          <g transform="rotate(${-hdg} 180 180)">${compassRoseSVG()}</g>
+          <polygon points="180,54 170,37 190,37" fill="#F97316"/>
+          ${vorRel != null ? `
+            <g transform="rotate(${vorRel} 180 180)">
+              <line x1="175" y1="274" x2="175" y2="92" stroke="#22C55E" stroke-width="2.6"/>
+              <line x1="185" y1="274" x2="185" y2="92" stroke="#22C55E" stroke-width="2.6"/>
+              <line x1="175" y1="274" x2="185" y2="274" stroke="#22C55E" stroke-width="2.6"/>
+              <polygon points="180,62 167,92 193,92" fill="none" stroke="#22C55E" stroke-width="2.8" stroke-linejoin="round"/>
+            </g>` : ''}
+          ${adfRel != null ? `
+            <g transform="rotate(${adfRel} 180 180)">
+              <line x1="180" y1="286" x2="180" y2="82" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>
+              <polygon points="180,62 170,86 190,86" fill="#FACC15"/>
+            </g>` : ''}
+          <circle cx="180" cy="180" r="6" fill="#111317" stroke="#9CA3AF" stroke-width="2"/>
+          <g transform="translate(18,325)">
+            <rect x="0" y="-16" width="94" height="22" rx="4" fill="#0C0E12" stroke="#FACC15" stroke-width="1"/>
+            <text x="47" y="-1" text-anchor="middle" fill="#FACC15" font-family="monospace" font-weight="700" font-size="11">▲ ADF (NDB)</text>
+          </g>
+          <g transform="translate(248,325)">
+            <rect x="0" y="-16" width="94" height="22" rx="4" fill="#0C0E12" stroke="#22C55E" stroke-width="1"/>
+            <text x="47" y="-1" text-anchor="middle" fill="#4ADE80" font-family="monospace" font-weight="700" font-size="11">△ VOR</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function svgHSI(hdg, course, currentRadial, showBrg = true) {
+      const cRel = (course - hdg + 360) % 360;
+      const diffRcC = normSigned(currentRadial - course);
+      const isFrom = Math.abs(diffRcC) < 90;
+      const sinVal = Math.sin((currentRadial - course) * Math.PI / 180);
+      const degOff = Math.asin(Math.max(-1, Math.min(1, sinVal))) * 180 / Math.PI;
+      const clamped = Math.max(-10, Math.min(10, degOff));
+      const cdiX = -(clamped / 10) * 44;
+      const qdm = norm360(currentRadial + 180);
+      const brgRel = (qdm - hdg + 360) % 360;
+
+      return `
+        <svg viewBox="0 0 360 360" style="width:100%;height:100%;display:block;">
+          <rect x="6" y="6" width="348" height="348" rx="18" fill="#1E2126" stroke="#363C46" stroke-width="2"/>
+          <text x="22" y="38" fill="#E5E7EB" font-family="sans-serif" font-weight="800" font-size="17">HSI</text>
+          <text x="338" y="38" text-anchor="end" fill="#93C5FD" font-family="monospace" font-weight="700" font-size="13">CRS ${fmtDeg(course)}</text>
+          <circle cx="180" cy="180" r="149" fill="#14161A" stroke="#4B5563" stroke-width="2.5"/>
+          <circle cx="180" cy="180" r="140" fill="#07080A"/>
+          <g transform="rotate(${-hdg} 180 180)">${compassRoseSVG()}</g>
+          <polygon points="180,54 170,37 190,37" fill="#F97316"/>
+          ${showBrg ? `
+            <g transform="rotate(${brgRel} 180 180)" opacity="0.9">
+              <line x1="180" y1="284" x2="180" y2="238" stroke="#22C55E" stroke-width="2.6"/>
+              <line x1="180" y1="122" x2="180" y2="76" stroke="#22C55E" stroke-width="2.6"/>
+              <polygon points="180,62 173,79 187,79" fill="#22C55E"/>
+            </g>` : ''}
+          <g transform="rotate(${cRel} 180 180)">
+            <circle cx="136" cy="180" r="3" fill="#9CA3AF"/>
+            <circle cx="158" cy="180" r="3" fill="#9CA3AF"/>
+            <circle cx="202" cy="180" r="3" fill="#9CA3AF"/>
+            <circle cx="224" cy="180" r="3" fill="#9CA3AF"/>
+            <line x1="180" y1="128" x2="180" y2="82" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>
+            <polygon points="180,64 171,86 189,86" fill="#FACC15"/>
+            <line x1="180" y1="232" x2="180" y2="278" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>
+            <line x1="${(180 + cdiX).toFixed(1)}" y1="132" x2="${(180 + cdiX).toFixed(1)}" y2="228" stroke="#FACC15" stroke-width="4.5" stroke-linecap="round"/>
+            ${isFrom ? `<polygon points="180,224 171,208 189,208" fill="#F3F4F6"/>` : `<polygon points="180,136 171,152 189,152" fill="#F3F4F6"/>`}
+          </g>
+          <g stroke="#F97316" stroke-width="2.4" stroke-linecap="round">
+            <line x1="180" y1="164" x2="180" y2="196"/>
+            <line x1="165" y1="179" x2="195" y2="179"/>
+            <line x1="174" y1="191" x2="186" y2="191"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function svgDI(hdg) {
+      return `
+        <svg viewBox="0 0 360 360" style="width:100%;height:100%;display:block;">
+          <rect x="6" y="6" width="348" height="348" rx="18" fill="#1E2126" stroke="#363C46" stroke-width="2"/>
+          <text x="22" y="38" fill="#F97316" font-family="sans-serif" font-weight="800" font-size="17">DI</text>
+          <circle cx="180" cy="180" r="149" fill="#14161A" stroke="#4B5563" stroke-width="2.5"/>
+          <circle cx="180" cy="180" r="140" fill="#07080A"/>
+          <g transform="rotate(${-hdg} 180 180)">${compassRoseSVG()}</g>
+          <polygon points="180,54 170,37 190,37" fill="#F97316"/>
+          <g stroke="#F97316" stroke-width="3" stroke-linecap="round">
+            <line x1="180" y1="138" x2="180" y2="222"/>
+            <line x1="142" y1="175" x2="218" y2="175"/>
+            <line x1="162" y1="208" x2="198" y2="208"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function svgCDI(obs, isTo, cdiDegOff = 0) {
+      const clamped = Math.max(-10, Math.min(10, cdiDegOff));
+      const xOff = (clamped / 10) * 52;
+      return `
+        <svg viewBox="0 0 360 360" style="width:100%;height:100%;display:block;">
+          <rect x="6" y="6" width="348" height="348" rx="18" fill="#1E2126" stroke="#363C46" stroke-width="2"/>
+          <text x="22" y="38" fill="#E5E7EB" font-family="sans-serif" font-weight="800" font-size="16">VOR CDI</text>
+          <circle cx="180" cy="180" r="149" fill="#14161A" stroke="#4B5563" stroke-width="2.5"/>
+          <circle cx="180" cy="180" r="140" fill="#07080A"/>
+          <g transform="rotate(${-obs} 180 180)">${compassRoseSVG()}</g>
+          <polygon points="180,54 170,37 190,37" fill="#FACC15"/>
+          <circle cx="128" cy="180" r="4" fill="#9CA3AF"/>
+          <circle cx="154" cy="180" r="4" fill="#9CA3AF"/>
+          <circle cx="180" cy="180" r="10" fill="none" stroke="#F3F4F6" stroke-width="2"/>
+          <circle cx="206" cy="180" r="4" fill="#9CA3AF"/>
+          <circle cx="232" cy="180" r="4" fill="#9CA3AF"/>
+          <line x1="${(180 + xOff).toFixed(1)}" y1="108" x2="${(180 + xOff).toFixed(1)}" y2="252" stroke="#F3F4F6" stroke-width="4" stroke-linecap="round"/>
+          <rect x="206" y="130" width="44" height="28" rx="4" fill="#111317" stroke="#4B5563" stroke-width="1.5"/>
+          <text x="228" y="149" text-anchor="middle" fill="${isTo ? '#4ADE80' : '#F59E0B'}" font-family="monospace" font-weight="800" font-size="14">${isTo ? 'TO' : 'FR'}</text>
+          <g transform="translate(46,314)">
+            <circle cx="0" cy="0" r="22" fill="#111317" stroke="#6B7280" stroke-width="2"/>
+            <text x="0" y="4" text-anchor="middle" fill="#D1D5DB" font-family="sans-serif" font-weight="700" font-size="11">OBS</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderInstrumentInto(container, q, allowRmiCheck = false, idPrefix = 'inst') {
+      if (q.category === 'rbi') {
+        container.innerHTML = `
+          <div class="svg-gauge">${svgRBI(q.rb, 0, idPrefix)}</div>
+          ${allowRmiCheck ? `
+            <button class="inst-bay-btn" id="${idPrefix}-rmi-btn">Rotate Card to HDG (RMI Check)</button>
+            <div id="${idPrefix}-rmi-leg" class="hidden" style="width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--font-mono);font-size:12px;text-align:center;">
+              <div style="background:#262A30;border:1px solid #4B5563;border-radius:5px;padding:6px;color:#FACC15;">HEAD: QDM ${fmtDeg(q.qdm)}</div>
+              <div style="background:#262A30;border:1px solid #4B5563;border-radius:5px;padding:6px;color:#93C5FD;">TAIL: QDR ${fmtDeg(q.qdr)}</div>
+            </div>` : ''}
+        `;
+        if (allowRmiCheck) {
+          let rot = false;
+          const btn = document.getElementById(`${idPrefix}-rmi-btn`);
+          const card = document.getElementById(`${idPrefix}-card`);
+          const leg = document.getElementById(`${idPrefix}-rmi-leg`);
+          btn.addEventListener('click', () => {
+            rot = !rot;
+            card.style.transform = `rotate(${rot ? -q.hdg : 0}deg)`;
+            btn.textContent = rot ? 'Reset to Fixed-Card (RBI View)' : 'Rotate Card to HDG (RMI Check)';
+            leg.classList.toggle('hidden', !rot);
+          });
+        }
+      } else if (q.category === 'interceptions') {
+        if (q.inst === 'rmi_adf') {
+          container.innerHTML = `<div class="svg-gauge">${svgRMI(q.hdg, q.currentQdm, q.distractor ? q.otherQdm : null)}</div>`;
+        } else if (q.inst === 'di_rbi') {
+          container.innerHTML = `<div class="dual-gauge"><div>${svgDI(q.hdg)}</div><div>${svgRBI(q.rb, 0, idPrefix)}</div></div>`;
+        } else if (q.inst === 'rmi_vor') {
+          container.innerHTML = `<div class="svg-gauge">${svgRMI(q.hdg, q.distractor ? q.otherQdm : null, q.currentQdm)}</div>`;
+        } else if (q.inst === 'hsi') {
+          const crs = q.isOutbound ? q.targetRadial : q.targetInbound;
+          container.innerHTML = `<div class="svg-gauge">${svgHSI(q.hdg, crs, q.currentRadial, true)}</div>`;
+        } else {
+          const obs = q.isOutbound ? q.currentRadial : q.currentQdm;
+          container.innerHTML = `<div class="dual-gauge"><div>${svgDI(q.hdg)}</div><div>${svgCDI(obs, !q.isOutbound, 0)}</div></div>`;
+        }
+      } else if (q.category === 'holdings') {
+        if (q.inst === 'rmi_adf') {
+          container.innerHTML = `<div class="svg-gauge">${svgRMI(q.hdg, q.hdg, null)}</div>`;
+        } else if (q.inst === 'di_rbi') {
+          container.innerHTML = `<div class="dual-gauge"><div>${svgDI(q.hdg)}</div><div>${svgRBI(360, 0, idPrefix)}</div></div>`;
+        } else if (q.inst === '3pack') {
+          container.innerHTML = `
+            <div class="three-pack">
+              <div class="three-pack-top">${svgDI(q.hdg)}</div>
+              <div style="width:100%">${svgCDI(q.hdg, true, 0)}</div>
+              <div style="width:100%">${svgRMI(q.hdg, null, q.hdg)}</div>
+            </div>`;
+        } else if (q.inst === 'hsi') {
+          container.innerHTML = `<div class="svg-gauge">${svgHSI(q.hdg, q.inbound, norm360(q.hdg + 180), true)}</div>`;
+        } else {
+          container.innerHTML = `<div class="dual-gauge"><div>${svgDI(q.hdg)}</div><div>${svgCDI(q.hdg, true, 0)}</div></div>`;
+        }
+      } else if (q.category === 'wind') {
+        container.innerHTML = `
+          <div style="width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--font-mono);color:#ECEFF4;">
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:10px;"><div style="font-size:10px;color:#9CA3AF;">HEADING</div><div style="font-size:18px;font-weight:700;">${fmtDeg(q.hdg)}</div></div>
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:10px;"><div style="font-size:10px;color:#9CA3AF;">TAS</div><div style="font-size:18px;font-weight:700;">${q.tas} kts</div></div>
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:10px;"><div style="font-size:10px;color:#9CA3AF;">CROSSWIND</div><div style="font-size:15px;font-weight:700;">${q.xwc} kt (${q.side.toUpperCase()})</div></div>
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:10px;"><div style="font-size:10px;color:#9CA3AF;">${q.isTail ? 'TAILWIND' : 'HEADWIND'}</div><div style="font-size:15px;font-weight:700;color:${q.isTail ? '#4ADE80' : '#F87171'};">${q.isTail ? '+' : '−'}${q.hwTw} kts</div></div>
+          </div>`;
+      } else {
+        container.innerHTML = `
+          <div style="width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--font-mono);color:#ECEFF4;">
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:12px;"><div style="font-size:10px;color:#9CA3AF;">BASE</div><div style="font-size:20px;font-weight:700;">${q.meta.a}</div></div>
+            <div style="background:#14161A;border:1px solid #2E333D;border-radius:6px;padding:12px;"><div style="font-size:10px;color:#9CA3AF;">OPERATION</div><div style="font-size:20px;font-weight:700;">${q.meta.op}</div></div>
+          </div>`;
+      }
+    }
+
+    /* =========================================================================
+       6. ANIMATED TOP-DOWN VISUALIZERS (EXACT GEOMETRY)
+       ========================================================================= */
+    function sectorPath(cx, cy, r, startDeg, endDeg) {
+      const sweep = (endDeg - startDeg + 360) % 360;
+      const sRad = (startDeg - 90) * Math.PI / 180;
+      const eRad = (endDeg - 90) * Math.PI / 180;
+      const x1 = cx + r * Math.cos(sRad), y1 = cy + r * Math.sin(sRad);
+      const x2 = cx + r * Math.cos(eRad), y2 = cy + r * Math.sin(eRad);
+      return `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
+    }
+
+    // Exact ray-ray intersection: P1 + t*D1 = P2 + u*D2
+    function rayIntersect(x1, y1, dx1, dy1, x2, y2, dx2, dy2) {
+      const det = dx1 * dy2 - dy1 * dx2;
+      if (Math.abs(det) < 1e-6) return null;
+      const t = ((x2 - x1) * dy2 - (y2 - y1) * dx2) / det;
+      const u = ((x2 - x1) * dy1 - (y2 - y1) * dx1) / det;
+      return { x: x1 + t * dx1, y: y1 + t * dy1, t, u };
+    }
+
+    function renderInterceptionVisualizer(container, q) {
+      const cx = 160, cy = 160, R = 122;
+      const rad = a => (a - 90) * Math.PI / 180;
+      const rcRad = rad(q.currentRadial);
+      const trRad = rad(q.targetRadial);
+
+      // Start aircraft on current radial at distance 76 (outbound) or 106 (inbound)
+      const startDist = q.isOutbound ? 72 : 108;
+      const acX = cx + startDist * Math.cos(rcRad);
+      const acY = cy + startDist * Math.sin(rcRad);
+
+      const tDx = Math.cos(trRad), tDy = Math.sin(trRad);
+      const trkRad = rad(q.initialTrk);
+      const aDx = Math.cos(trkRad), aDy = Math.sin(trkRad);
+
+      // Compute exact intersection with target radial ray (u > 0)
+      const hit = rayIntersect(acX, acY, aDx, aDy, cx, cy, tDx, tDy);
+      let ix = cx + 80 * tDx, iy = cy + 80 * tDy;
+      if (hit && hit.t > 5 && hit.u > 8 && hit.u < R + 15) {
+        ix = hit.x; iy = hit.y;
+      }
+
+      const endX = q.isOutbound ? cx + R * tDx : cx + 10 * tDx;
+      const endY = q.isOutbound ? cy + R * tDy : cy + 10 * tDy;
+      const uid = 'int-' + Math.floor(Math.random() * 1e6);
+      const pathD = `M ${acX.toFixed(1)} ${acY.toFixed(1)} L ${ix.toFixed(1)} ${iy.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+
+      const stationIcon = q.aid === 'ndb'
+        ? `<circle cx="160" cy="160" r="6" fill="#F97316"/><circle cx="160" cy="160" r="11" fill="none" stroke="#F97316" stroke-width="1.5" stroke-dasharray="2 2"/>`
+        : `<polygon points="160,152 167,156 167,164 160,168 153,164 153,156" fill="none" stroke="#1D4ED8" stroke-width="2"/><circle cx="160" cy="160" r="2.5" fill="#1D4ED8"/>`;
+
+      container.innerHTML = `
+        <div class="viz-box" style="max-width:420px;margin:0 auto;">
+          <div class="viz-box-head">
+            <span>NORTH-UP INTERCEPTION (${q.aid.toUpperCase()})</span>
+            <strong>${q.intTypeStr} • TRK ${fmtDeg(q.initialTrk)}</strong>
+          </div>
+          <svg viewBox="0 0 320 320" style="width:100%;max-width:290px;display:block;">
+            <text x="160" y="16" text-anchor="middle" fill="var(--text-muted)" font-family="monospace" font-size="11" font-weight="700">N</text>
+            <circle cx="160" cy="160" r="${R}" fill="none" stroke="var(--border)" stroke-width="1" stroke-dasharray="4 4"/>
+            <!-- Current Radial -->
+            <line x1="160" y1="160" x2="${(cx + R * Math.cos(rcRad)).toFixed(1)}" y2="${(cy + R * Math.sin(rcRad)).toFixed(1)}" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="5 4"/>
+            <!-- Target Radial -->
+            <line x1="160" y1="160" x2="${(cx + R * tDx).toFixed(1)}" y2="${(cy + R * tDy).toFixed(1)}" stroke="var(--accent)" stroke-width="3"/>
+            <!-- Exact Intercept Path -->
+            <path id="${uid}-p" d="${pathD}" fill="none" stroke="#D97706" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <g>
+              <polygon points="8,0 -6,-5 -3,0 -6,5" fill="var(--text-primary)"/>
+              <animateMotion dur="4.2s" repeatCount="indefinite" rotate="auto"><mpath href="#${uid}-p"/></animateMotion>
+            </g>
+            ${stationIcon}
+          </svg>
+          <div class="mono" style="display:flex;gap:12px;font-size:11px;color:var(--text-secondary);">
+            <span>-- Current ${fmtDeg(q.currentRadial)}</span>
+            <span style="color:var(--accent);">— Target ${fmtDeg(q.isOutbound ? q.targetRadial : q.targetInbound)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHoldingVisualizer(container, q) {
+      const cx = 160, cy = 160, isStd = q.turn === 'STD';
+      const sTear = isStd ? sectorPath(cx, cy, 116, 290, 360) : sectorPath(cx, cy, 116, 0, 70);
+      const sPara = isStd ? sectorPath(cx, cy, 116, 0, 110)   : sectorPath(cx, cy, 116, 250, 360);
+      const sDir  = isStd ? sectorPath(cx, cy, 116, 110, 290) : sectorPath(cx, cy, 116, 70, 250);
+
+      const sideSign = isStd ? 1 : -1;
+      const rx = 24, ox = cx + sideSign * 2 * rx, leg = 68;
+      const racePath = isStd
+        ? `M ${cx} ${cy + leg} L ${cx} ${cy} A ${rx} ${rx} 0 0 1 ${ox} ${cy} L ${ox} ${cy + leg} A ${rx} ${rx} 0 0 1 ${cx} ${cy + leg} Z`
+        : `M ${cx} ${cy + leg} L ${cx} ${cy} A ${rx} ${rx} 0 0 0 ${ox} ${cy} L ${ox} ${cy + leg} A ${rx} ${rx} 0 0 0 ${cx} ${cy + leg} Z`;
+
+      const fromAng = (360 - q.rel) % 360;
+      const fRad = (fromAng - 90) * Math.PI / 180;
+      const sx = cx + 104 * Math.cos(fRad), sy = cy + 104 * Math.sin(fRad);
+
+      let entryD = '';
+      if (q.entry === 'Direct entry') {
+        entryD = isStd
+          ? `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} A ${rx} ${rx} 0 0 1 ${ox} ${cy} L ${ox} ${cy + leg} A ${rx} ${rx} 0 0 1 ${cx} ${cy + leg} L ${cx} ${cy}`
+          : `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} A ${rx} ${rx} 0 0 0 ${ox} ${cy} L ${ox} ${cy + leg} A ${rx} ${rx} 0 0 0 ${cx} ${cy + leg} L ${cx} ${cy}`;
+      } else if (q.entry === 'Teardrop entry') {
+        const tx = cx + sideSign * 36, ty = cy + leg;
+        entryD = isStd
+          ? `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} L ${tx} ${ty} A 22 22 0 0 1 ${cx} ${ty} L ${cx} ${cy}`
+          : `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} L ${tx} ${ty} A 22 22 0 0 0 ${cx} ${ty} L ${cx} ${cy}`;
+      } else {
+        const px = cx - sideSign * 22, py = cy + leg;
+        entryD = isStd
+          ? `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} L ${px} ${py} C ${px} ${py + 30}, ${cx + 20} ${py + 30}, ${cx} ${cy + 20} L ${cx} ${cy}`
+          : `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cx} ${cy} L ${px} ${py} C ${px} ${py + 30}, ${cx - 20} ${py + 30}, ${cx} ${cy + 20} L ${cx} ${cy}`;
+      }
+
+      // 70°/110° Heading-Card Shortcut Diagram
+      const instTear = isStd ? sectorPath(120, 120, 86, 0, 70)   : sectorPath(120, 120, 86, 290, 360);
+      const instPara = isStd ? sectorPath(120, 120, 86, 250, 360) : sectorPath(120, 120, 86, 0, 110);
+      const instDir  = isStd ? sectorPath(120, 120, 86, 70, 250)  : sectorPath(120, 120, 86, 110, 290);
+      const oRad = (q.rel - 90) * Math.PI / 180;
+      const oxD = 120 + 74 * Math.cos(oRad), oyD = 120 + 74 * Math.sin(oRad);
+      const uid = 'hold-' + Math.floor(Math.random() * 1e6);
+
+      container.innerHTML = `
+        <div class="viz-grid">
+          <div class="viz-box">
+            <div class="viz-box-head">
+              <span>NORTH-UP HOLDING (${q.aid.toUpperCase()})</span>
+              <strong>${q.entry.toUpperCase()}</strong>
+            </div>
+            <svg viewBox="0 0 320 320" style="width:100%;max-width:290px;display:block;">
+              <text x="160" y="16" text-anchor="middle" fill="var(--text-muted)" font-family="monospace" font-size="11" font-weight="700">N</text>
+              <g transform="rotate(${q.inbound} 160 160)">
+                <path d="${sTear}" fill="rgba(217,119,6,0.14)" stroke="rgba(217,119,6,0.4)" stroke-width="1"/>
+                <path d="${sPara}" fill="rgba(29,78,216,0.12)" stroke="rgba(29,78,216,0.4)" stroke-width="1"/>
+                <path d="${sDir}"  fill="rgba(21,128,61,0.12)" stroke="rgba(21,128,61,0.35)" stroke-width="1"/>
+                <path d="${racePath}" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="5 4"/>
+                <line x1="160" y1="${cy + leg}" x2="160" y2="${cy + 6}" stroke="var(--accent)" stroke-width="3"/>
+                <polygon points="160,${cy + 2} 154,${cy + 14} 166,${cy + 14}" fill="var(--accent)"/>
+                <path id="${uid}-p" d="${entryD}" fill="none" stroke="#D97706" stroke-width="2.8" stroke-linecap="round"/>
+                <g>
+                  <polygon points="8,0 -6,-5 -3,0 -6,5" fill="var(--text-primary)"/>
+                  <animateMotion dur="5.2s" repeatCount="indefinite" rotate="auto"><mpath href="#${uid}-p"/></animateMotion>
+                </g>
+              </g>
+              <polygon points="160,152 153,165 167,165" fill="#F97316"/>
+            </svg>
+            <div class="mono" style="display:flex;gap:10px;font-size:10.5px;">
+              <span style="color:#D97706;">■ Teardrop (70°)</span>
+              <span style="color:var(--accent);">■ Parallel (110°)</span>
+              <span style="color:var(--ok);">■ Direct (180°)</span>
+            </div>
+          </div>
+
+          <div class="viz-box">
+            <div class="viz-box-head">
+              <span>70°/110° HEADING-CARD SHORTCUT</span>
+              <strong>HDG ${fmtDeg(q.hdg)} UP</strong>
+            </div>
+            <svg viewBox="0 0 240 240" style="width:100%;max-width:230px;display:block;">
+              <circle cx="120" cy="120" r="94" fill="#0B0D11" stroke="#363C46" stroke-width="2"/>
+              <path d="${instTear}" fill="rgba(217,119,6,0.22)" stroke="#D97706" stroke-width="1"/>
+              <path d="${instPara}" fill="rgba(74,144,226,0.22)" stroke="#4A90E2" stroke-width="1"/>
+              <path d="${instDir}"  fill="rgba(34,197,94,0.18)" stroke="#22C55E" stroke-width="1"/>
+              <polygon points="120,26 114,14 126,14" fill="#F97316"/>
+              <line x1="120" y1="120" x2="${oxD.toFixed(1)}" y2="${oyD.toFixed(1)}" stroke="#FACC15" stroke-width="2.5"/>
+              <circle cx="${oxD.toFixed(1)}" cy="${oyD.toFixed(1)}" r="5.5" fill="#FACC15"/>
+              <text x="120" y="232" text-anchor="middle" fill="var(--text-secondary)" font-family="monospace" font-size="11">OUTBOUND ${fmtDeg(q.outbound)} (${q.rel}° CW)</text>
+            </svg>
+            <div style="font-size:12px;color:var(--text-secondary);text-align:center;">
+              Find Outbound <strong>${fmtDeg(q.outbound)}</strong> relative to your nose (<strong>${fmtDeg(q.hdg)}</strong>) to identify <strong>${q.entry}</strong> immediately.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWindVisualizer(container, q) {
+      const windPath = q.side === 'right' ? 'M 240 105 L 180 105' : 'M 60 105 L 120 105';
+      const windHead = q.side === 'right' ? '180,105 192,99 192,111' : '120,105 108,99 108,111';
+      const rot = q.side === 'right' ? -20 : 20;
+      container.innerHTML = `
+        <div class="viz-box" style="max-width:340px;margin:0 auto;">
+          <div class="viz-box-head"><span>WIND TRIANGLE PUSH</span><strong>DRIFT ${q.drift}° ${q.side === 'right' ? 'LEFT' : 'RIGHT'}</strong></div>
+          <svg viewBox="0 0 300 205" style="width:100%;max-width:290px;display:block;">
+            <line x1="150" y1="175" x2="150" y2="34" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="5 4"/>
+            <text x="150" y="22" text-anchor="middle" fill="var(--text-secondary)" font-family="monospace" font-size="11" font-weight="700">HDG ${fmtDeg(q.hdg)}</text>
+            <g transform="rotate(${rot} 150 175)">
+              <line x1="150" y1="175" x2="150" y2="38" stroke="var(--accent)" stroke-width="3"/>
+              <polygon points="150,28 144,42 156,42" fill="var(--accent)"/>
+            </g>
+            <text x="${q.side === 'right' ? 76 : 224}" y="48" text-anchor="middle" fill="var(--accent)" font-family="monospace" font-size="11" font-weight="700">TRK ${fmtDeg(q.trk)}</text>
+            <path d="${windPath}" stroke="var(--err)" stroke-width="2.5"/>
+            <polygon points="${windHead}" fill="var(--err)"/>
+            <text x="${q.side === 'right' ? 220 : 80}" y="92" text-anchor="middle" fill="var(--err)" font-family="monospace" font-size="11" font-weight="700">XWC ${q.xwc}kt</text>
+          </svg>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       7. PRACTICE MODE CONTROLLER
+       ========================================================================= */
+    function renderSubfilters() {
+      const box = $('subfilters-container');
+      const m = state.mode;
+      let html = '';
+
+      if (m === 'rbi') {
+        html = `
+          <div class="seg-group">
+            <span class="seg-label">Precision</span>
+            <button class="seg-btn ${state.cfg.rbiPrecision === 5 ? 'active' : ''}" data-cfg="rbiPrecision" data-v="5">5° Exam</button>
+            <button class="seg-btn ${state.cfg.rbiPrecision === 15 ? 'active' : ''}" data-cfg="rbiPrecision" data-v="15">15° Warmup</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-label">Ask</span>
+            <button class="seg-btn ${state.cfg.rbiAsk === 'both' ? 'active' : ''}" data-cfg="rbiAsk" data-v="both">Both</button>
+            <button class="seg-btn ${state.cfg.rbiAsk === 'QDM' ? 'active' : ''}" data-cfg="rbiAsk" data-v="QDM">QDM Only</button>
+            <button class="seg-btn ${state.cfg.rbiAsk === 'QDR' ? 'active' : ''}" data-cfg="rbiAsk" data-v="QDR">QDR Only</button>
+          </div>`;
+      } else if (m === 'interceptions') {
+        const aid = state.cfg.intAid;
+        const instOpts = aid === 'ndb'
+          ? [['auto', 'Auto'], ['rmi_adf', 'RMI (ADF)'], ['di_rbi', 'DI + RBI']]
+          : aid === 'vor'
+            ? [['auto', 'Auto'], ['rmi_vor', 'RMI (VOR)'], ['hsi', 'HSI'], ['di_cdi', 'DI + CDI']]
+            : [['auto', 'Auto']];
+        html = `
+          <div class="seg-group">
+            <span class="seg-label">Nav Aid</span>
+            <button class="seg-btn ${aid === 'ndb' ? 'active' : ''}" data-cfg="intAid" data-v="ndb">NDB (QDR/QDM)</button>
+            <button class="seg-btn ${aid === 'vor' ? 'active' : ''}" data-cfg="intAid" data-v="vor">VOR (Radial)</button>
+            <button class="seg-btn ${aid === 'mixed' ? 'active' : ''}" data-cfg="intAid" data-v="mixed">Mixed</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-label">Dir</span>
+            <button class="seg-btn ${state.cfg.intDir === 'both' ? 'active' : ''}" data-cfg="intDir" data-v="both">Both</button>
+            <button class="seg-btn ${state.cfg.intDir === 'outbound' ? 'active' : ''}" data-cfg="intDir" data-v="outbound">Outbound</button>
+            <button class="seg-btn ${state.cfg.intDir === 'inbound' ? 'active' : ''}" data-cfg="intDir" data-v="inbound">Inbound</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-label">Inst</span>
+            ${instOpts.map(([k, l]) => `<button class="seg-btn ${state.cfg.intInst === k ? 'active' : ''}" data-cfg="intInst" data-v="${k}">${l}</button>`).join('')}
+          </div>
+          ${aid !== 'vor' ? `<label class="check-inline"><input type="checkbox" id="chk-distractor" ${state.cfg.intDistractor ? 'checked' : ''}/> 2nd Needle Distractor</label>` : ''}`;
+      } else if (m === 'holdings') {
+        const aid = state.cfg.holdAid;
+        const instOpts = aid === 'ndb'
+          ? [['auto', 'Auto'], ['rmi_adf', 'RMI (ADF)'], ['di_rbi', 'DI + RBI']]
+          : aid === 'vor'
+            ? [['auto', 'Auto'], ['3pack', '3-Pack'], ['hsi', 'HSI'], ['di_cdi', 'DI + CDI']]
+            : [['auto', 'Auto']];
+        html = `
+          <div class="seg-group">
+            <span class="seg-label">Nav Aid</span>
+            <button class="seg-btn ${aid === 'ndb' ? 'active' : ''}" data-cfg="holdAid" data-v="ndb">NDB</button>
+            <button class="seg-btn ${aid === 'vor' ? 'active' : ''}" data-cfg="holdAid" data-v="vor">VOR</button>
+            <button class="seg-btn ${aid === 'mixed' ? 'active' : ''}" data-cfg="holdAid" data-v="mixed">Mixed</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-label">Pattern</span>
+            <button class="seg-btn ${state.cfg.holdTurn === 'both' ? 'active' : ''}" data-cfg="holdTurn" data-v="both">Both</button>
+            <button class="seg-btn ${state.cfg.holdTurn === 'STD' ? 'active' : ''}" data-cfg="holdTurn" data-v="STD">STD (R)</button>
+            <button class="seg-btn ${state.cfg.holdTurn === 'NON-STD' ? 'active' : ''}" data-cfg="holdTurn" data-v="NON-STD">NON-STD (L)</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-label">Inst</span>
+            ${instOpts.map(([k, l]) => `<button class="seg-btn ${state.cfg.holdInst === k ? 'active' : ''}" data-cfg="holdInst" data-v="${k}">${l}</button>`).join('')}
+          </div>`;
+      } else {
+        html = `<span class="mono" style="font-size:11.5px;color:var(--text-muted);">AUTHENTIC EXAM PACE</span>`;
+      }
+
+      box.innerHTML = html;
+      box.querySelectorAll('[data-cfg]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.cfg;
+          state.cfg[k] = k === 'rbiPrecision' ? Number(btn.dataset.v) : btn.dataset.v;
+          if (k === 'intAid') state.cfg.intInst = 'auto';
+          if (k === 'holdAid') state.cfg.holdInst = 'auto';
+          renderSubfilters();
+          loadPracticeQuestion();
+        });
+      });
+
+      const chk = $('chk-distractor');
+      if (chk) {
+        chk.addEventListener('change', () => {
+          state.cfg.intDistractor = chk.checked;
+          loadPracticeQuestion();
+        });
+      }
+
+      // Render mode-specific timer presets
+      const tBox = $('timer-presets');
+      const presets = MODE_TIMER_PRESETS[m] || MODE_TIMER_PRESETS.rbi;
+      tBox.innerHTML = presets.map(p => `<button class="seg-btn ${state.timers[m] === p.sec ? 'active' : ''}" data-tsec="${p.sec}">${p.label}</button>`).join('');
+      tBox.querySelectorAll('[data-tsec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.timers[m] = Number(btn.dataset.tsec);
+          renderSubfilters();
+          if (!state.practice.answered) startPracticeTimer();
+        });
+      });
+    }
+
+    function stopPracticeTimer() {
+      if (state.practice.timerId) { clearInterval(state.practice.timerId); state.practice.timerId = null; }
+    }
+
+    function startPracticeTimer() {
+      stopPracticeTimer();
+      const dur = state.timers[state.mode];
+      const disp = $('timer-display'), fill = $('timer-fill');
+      disp.classList.remove('warn', 'crit');
+      if (dur === 0) {
+        disp.textContent = 'OFF';
+        fill.style.width = '100%';
+        fill.style.backgroundColor = 'var(--border-strong)';
+        return;
+      }
+      const start = performance.now();
+      const tick = () => {
+        const rem = Math.max(0, dur - (performance.now() - start) / 1000);
+        disp.textContent = fmtTime(rem);
+        const pct = (rem / dur) * 100;
+        fill.style.width = `${pct}%`;
+        disp.classList.remove('warn', 'crit');
+        if (rem <= 10) { disp.classList.add('crit'); fill.style.backgroundColor = 'var(--err)'; }
+        else if (pct <= 25) { disp.classList.add('warn'); fill.style.backgroundColor = 'var(--warn)'; }
+        else { fill.style.backgroundColor = 'var(--accent)'; }
+        if (rem <= 0) { stopPracticeTimer(); handlePracticeAnswer(null, true); }
+      };
+      tick();
+      state.practice.timerId = setInterval(tick, 120);
+    }
+
+    function loadPracticeQuestion() {
+      stopPracticeTimer();
+      const m = state.mode;
+      const q = m === 'rbi' ? genRBI()
+        : m === 'interceptions' ? genInterception()
+        : m === 'holdings' ? genHolding()
+        : m === 'wind' ? genWind()
+        : genMath();
+
+      state.practice.q = q;
+      state.practice.answered = false;
+      state.practice.qCount++;
+      state.practice.startTime = performance.now();
+
+      $('q-badge').textContent = q.badge;
+      $('q-num').textContent = `QUESTION #${state.practice.qCount}`;
+      $('q-prompt').innerHTML = q.prompt;
+      $('inst-title').textContent = q.instTitle;
+      $('inst-tag').textContent = q.instTag;
+
+      $('status-banner').classList.add('hidden');
+      $('shortcut-panel').classList.add('hidden');
+      $('shortcut-body').innerHTML = q.shortcutHtml;
+      $('visualizer-panel').classList.add('hidden');
+
+      const grid = $('options-grid');
+      grid.className = `options-grid ${q.singleColOpts ? 'single-col' : ''}`;
+      grid.innerHTML = q.options.map((o, i) => `
+        <button class="opt-btn" data-val="${o.value.replace(/"/g, '&quot;')}" data-idx="${i}">
+          <span class="opt-key">${i + 1}</span>
+          <span class="opt-text">${o.label}</span>
+        </button>`).join('');
+      grid.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => handlePracticeAnswer(b.dataset.val, false)));
+
+      renderInstrumentInto($('instrument-stage'), q, false, 'prac');
+      startPracticeTimer();
+    }
+
+    function showPracticeVisualizer(q) {
+      const vp = $('visualizer-panel'), vc = $('visualizer-content');
+      if (q.category === 'holdings') {
+        $('viz-title').textContent = 'HOLDING ENTRY VISUALIZER & 70°/110° SHORTCUT';
+        $('btn-replay-viz').classList.remove('hidden');
+        renderHoldingVisualizer(vc, q);
+        vp.classList.remove('hidden');
+      } else if (q.category === 'interceptions') {
+        $('viz-title').textContent = 'NORTH-UP INTERCEPTION MAP';
+        $('btn-replay-viz').classList.remove('hidden');
+        renderInterceptionVisualizer(vc, q);
+        vp.classList.remove('hidden');
+      } else if (q.category === 'wind') {
+        $('viz-title').textContent = 'WIND TRIANGLE VECTOR';
+        $('btn-replay-viz').classList.add('hidden');
+        renderWindVisualizer(vc, q);
+        vp.classList.remove('hidden');
+      } else {
+        vp.classList.add('hidden');
+      }
+    }
+
+    function handlePracticeAnswer(val, isTimeout) {
+      if (state.practice.answered) return;
+      state.practice.answered = true;
+      stopPracticeTimer();
+
+      const q = state.practice.q;
+      const ms = performance.now() - state.practice.startTime;
+      const ok = !isTimeout && val === q.correctValue;
+
+      const st = state.practice.stats;
+      st.total++; st.ms += ms;
+      if (ok) { st.ok++; st.streak++; } else { st.streak = 0; }
+      updateTelemetry();
+
+      $('options-grid').querySelectorAll('.opt-btn').forEach(b => {
+        b.disabled = true;
+        if (b.dataset.val === q.correctValue) b.classList.add('opt-ok');
+        else if (!isTimeout && b.dataset.val === val) b.classList.add('opt-err');
+        else b.classList.add('opt-dim');
+      });
+
+      const banner = $('status-banner');
+      banner.className = `status-banner ${isTimeout ? 'warn' : (ok ? 'ok' : 'err')}`;
+      $('status-text').textContent = isTimeout
+        ? `TIME EXPIRED — Correct: ${q.correctDisplay}`
+        : (ok ? `CORRECT — ${q.correctDisplay}` : `INCORRECT — Correct: ${q.correctDisplay}`);
+      $('status-elapsed').textContent = `${(ms / 1000).toFixed(1)}s`;
+
+      $('shortcut-panel').classList.remove('hidden');
+      if (q.category === 'rbi') renderInstrumentInto($('instrument-stage'), q, true, 'prac');
+      showPracticeVisualizer(q);
+    }
+
+    function updateTelemetry() {
+      const { ok, total, streak, ms } = state.practice.stats;
+      $('stat-acc').textContent = total ? `${Math.round((ok / total) * 100)}%` : '—%';
+      $('stat-streak').textContent = String(streak);
+      $('stat-avg').textContent = total ? `${(ms / total / 1000).toFixed(1)}s` : '—s';
+    }
+
+    /* =========================================================================
+       8. EXAM MODE CONTROLLER (7 GRANULAR CATEGORIES)
+       ========================================================================= */
+    function stopExamTimer() {
+      if (state.exam.timerId) { clearInterval(state.exam.timerId); state.exam.timerId = null; }
+    }
+
+    function startExam() {
+      const cats = Array.from($('exam-cat-grid').querySelectorAll('input:checked')).map(i => i.value);
+      if (!cats.length) { $('exam-setup-err').classList.remove('hidden'); return; }
+      $('exam-setup-err').classList.add('hidden');
+
+      state.exam.questions = [];
+      state.exam.records = [];
+      state.exam.idx = 0;
+      state.exam.active = true;
+
+      for (let i = 0; i < state.exam.count; i++) {
+        state.exam.questions.push(genByExamCat(cats[i % cats.length]));
+      }
+      state.exam.questions = shuffle(state.exam.questions);
+
+      $('exam-setup-view').classList.add('hidden');
+      $('exam-results-view').classList.add('hidden');
+      $('exam-active-view').classList.remove('hidden');
+      loadExamQuestion();
+    }
+
+    function loadExamQuestion() {
+      stopExamTimer();
+      const q = state.exam.questions[state.exam.idx];
+      state.exam.selected = null;
+      state.exam.startTime = performance.now();
+
+      $('exam-progress-badge').textContent = `Q ${state.exam.idx + 1} / ${state.exam.questions.length}`;
+      $('exam-cat-badge').textContent = q.badge;
+      $('exam-q-prompt').innerHTML = q.prompt;
+      $('exam-inst-title').textContent = q.instTitle;
+      $('exam-inst-tag').textContent = q.instTag;
+      $('btn-exam-next').disabled = true;
+      $('btn-exam-next').textContent = state.exam.idx === state.exam.questions.length - 1 ? 'Finish Exam' : 'Next Question';
+
+      const grid = $('exam-options-grid');
+      grid.className = `options-grid ${q.singleColOpts ? 'single-col' : ''}`;
+      grid.innerHTML = q.options.map((o, i) => `
+        <button class="opt-btn" data-val="${o.value.replace(/"/g, '&quot;')}" data-idx="${i}">
+          <span class="opt-key">${i + 1}</span>
+          <span class="opt-text">${o.label}</span>
+        </button>`).join('');
+      grid.querySelectorAll('.opt-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          grid.querySelectorAll('.opt-btn').forEach(x => x.classList.remove('selected'));
+          b.classList.add('selected');
+          state.exam.selected = b.dataset.val;
+          $('btn-exam-next').disabled = false;
+        });
+      });
+
+      renderInstrumentInto($('exam-instrument-stage'), q, false, 'exam');
+
+      const disp = $('exam-timer-display'), fill = $('exam-timer-fill');
+      disp.classList.remove('warn', 'crit');
+      if (state.exam.timerMode === 'off') {
+        disp.textContent = 'OFF';
+        fill.style.width = '100%';
+        fill.style.backgroundColor = 'var(--border-strong)';
+        return;
+      }
+
+      const dur = EXAM_CAT_META[q.examCat].timer;
+      const start = performance.now();
+      const tick = () => {
+        const rem = Math.max(0, dur - (performance.now() - start) / 1000);
+        disp.textContent = fmtTime(rem);
+        const pct = (rem / dur) * 100;
+        fill.style.width = `${pct}%`;
+        disp.classList.remove('warn', 'crit');
+        if (rem <= 10) { disp.classList.add('crit'); fill.style.backgroundColor = 'var(--err)'; }
+        else if (pct <= 25) { disp.classList.add('warn'); fill.style.backgroundColor = 'var(--warn)'; }
+        else { fill.style.backgroundColor = 'var(--accent)'; }
+        if (rem <= 0) { stopExamTimer(); commitExamAnswer(true); }
+      };
+      tick();
+      state.exam.timerId = setInterval(tick, 120);
+    }
+
+    function commitExamAnswer(timedOut = false) {
+      stopExamTimer();
+      const q = state.exam.questions[state.exam.idx];
+      const ms = performance.now() - state.exam.startTime;
+      const ans = timedOut ? null : state.exam.selected;
+      state.exam.records.push({ q, ans, timedOut, ok: !timedOut && ans === q.correctValue, ms });
+      state.exam.idx++;
+      if (state.exam.idx < state.exam.questions.length) loadExamQuestion();
+      else finishExam();
+    }
+
+    function finishExam() {
+      stopExamTimer();
+      state.exam.active = false;
+      $('exam-active-view').classList.add('hidden');
+      $('exam-results-view').classList.remove('hidden');
+
+      const recs = state.exam.records;
+      const okCount = recs.filter(r => r.ok).length;
+      const pct = Math.round((okCount / recs.length) * 100);
+      const passed = pct >= 75;
+      const totalSec = recs.reduce((s, r) => s + r.ms, 0) / 1000;
+
+      $('exam-report-banner').className = `exam-report-banner ${passed ? 'pass' : 'fail'}`;
+      $('exam-report-title').textContent = `${passed ? 'PASSED' : 'FAILED'} — ${pct}%`;
+      $('exam-res-score').textContent = `${okCount}/${recs.length}`;
+      $('exam-res-time').textContent = fmtTime(totalSec);
+      $('exam-res-avg').textContent = `${(totalSec / recs.length).toFixed(1)}s`;
+
+      const byCat = {};
+      recs.forEach(r => {
+        const k = r.q.examCat;
+        if (!byCat[k]) byCat[k] = { total: 0, ok: 0, ms: 0 };
+        byCat[k].total++;
+        if (r.ok) byCat[k].ok++;
+        byCat[k].ms += r.ms;
+      });
+
+      $('exam-cat-tbody').innerHTML = Object.entries(byCat).map(([k, d]) => `
+        <tr>
+          <td>${EXAM_CAT_META[k].label}</td>
+          <td>${d.ok} / ${d.total}</td>
+          <td style="color:${(d.ok / d.total) >= 0.75 ? 'var(--ok)' : 'var(--err)'}">${Math.round((d.ok / d.total) * 100)}%</td>
+          <td>${(d.ms / d.total / 1000).toFixed(1)}s</td>
+        </tr>`).join('');
+
+      state.exam.reviewFilter = 'all';
+      renderReviewChips();
+    }
+
+    function renderReviewChips() {
+      const recs = state.exam.records;
+      const list = recs.map((r, i) => ({ r, i })).filter(x => state.exam.reviewFilter === 'all' || !x.r.ok);
+      const box = $('review-chips');
+      if (!list.length) {
+        box.innerHTML = `<span style="color:var(--ok);font-size:13px;">Perfect score — no incorrect questions to review.</span>`;
+        $('review-detail').innerHTML = '';
+        return;
+      }
+      if (!list.some(x => x.i === state.exam.reviewIdx)) state.exam.reviewIdx = list[0].i;
+      box.innerHTML = list.map(({ r, i }) => `
+        <button class="r-chip ${r.ok ? 'ok' : 'bad'} ${i === state.exam.reviewIdx ? 'active' : ''}" data-ri="${i}">
+          Q${i + 1} ${r.ok ? '✓' : '✗'}
+        </button>`).join('');
+      box.querySelectorAll('.r-chip').forEach(b => b.addEventListener('click', () => {
+        state.exam.reviewIdx = Number(b.dataset.ri);
+        renderReviewChips();
+      }));
+      renderReviewDetail(recs[state.exam.reviewIdx], state.exam.reviewIdx);
+    }
+
+    function renderReviewDetail(rec, idx) {
+      const q = rec.q;
+      $('review-detail').innerHTML = `
+        <div class="workspace-grid">
+          <div class="stack">
+            <div class="card" style="background:var(--bg-subtle);">
+              <div class="q-meta">
+                <span class="badge">Q${idx + 1} • ${q.badge}</span>
+                <span class="mono" style="font-size:12px;color:${rec.ok ? 'var(--ok)' : 'var(--err)'}">
+                  ${rec.ok ? 'CORRECT' : (rec.timedOut ? 'TIMED OUT' : 'INCORRECT')} (${(rec.ms / 1000).toFixed(1)}s)
+                </span>
+              </div>
+              <div class="q-prompt" style="font-size:15.5px;">${q.prompt}</div>
+              <div class="mono" style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+                <div>Your Answer: <strong style="color:${rec.ok ? 'var(--ok)' : 'var(--err)'}">${rec.ans || 'None (Timed Out)'}</strong></div>
+                <div>Correct Answer: <strong style="color:var(--ok)">${q.correctDisplay}</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="section-head"><span>Cockpit Shortcut</span></div>
+              <div class="shortcut-body">${q.shortcutHtml}</div>
+            </div>
+          </div>
+          <div class="card inst-panel-card">
+            <div class="inst-header"><span>${q.instTitle}</span><span class="mono">${q.instTag}</span></div>
+            <div class="inst-bay" id="rev-inst-stage"></div>
+          </div>
+        </div>
+        <div id="rev-viz-stage"></div>
+      `;
+      renderInstrumentInto($('rev-inst-stage'), q, q.category === 'rbi', 'rev');
+      const vz = $('rev-viz-stage');
+      if (q.category === 'holdings') renderHoldingVisualizer(vz, q);
+      else if (q.category === 'interceptions') renderInterceptionVisualizer(vz, q);
+      else if (q.category === 'wind') renderWindVisualizer(vz, q);
+    }
+
+    /* =========================================================================
+       9. NAVIGATION, BUTTONS & KEYBOARD SHORTCUTS
+       ========================================================================= */
+    function switchMode(m) {
+      stopPracticeTimer();
+      stopExamTimer();
+      state.mode = m;
+      $('mode-nav').querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+      const isExam = m === 'exam';
+      $('practice-workspace').classList.toggle('hidden', isExam);
+      $('practice-telemetry').classList.toggle('hidden', isExam);
+      $('exam-workspace').classList.toggle('hidden', !isExam);
+      if (isExam) {
+        $('exam-setup-view').classList.remove('hidden');
+        $('exam-active-view').classList.add('hidden');
+        $('exam-results-view').classList.add('hidden');
+      } else {
+        renderSubfilters();
+        loadPracticeQuestion();
+      }
+    }
+
+    $('mode-nav').querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => switchMode(b.dataset.mode)));
+    $('btn-peek').addEventListener('click', () => $('shortcut-panel').classList.toggle('hidden'));
+    $('btn-next').addEventListener('click', loadPracticeQuestion);
+    $('btn-replay-viz').addEventListener('click', () => showPracticeVisualizer(state.practice.q));
+    $('btn-reset-stats').addEventListener('click', () => {
+      state.practice.stats = { ok: 0, total: 0, streak: 0, ms: 0 };
+      state.practice.qCount = 0;
+      updateTelemetry();
+      loadPracticeQuestion();
+    });
+
+    // Exam Setup Quick Buttons
+    const setExamChecks = fn => $('exam-cat-grid').querySelectorAll('input').forEach(i => { i.checked = fn(i.value); });
+    $('btn-ex-all').addEventListener('click', () => setExamChecks(() => true));
+    $('btn-ex-ndb').addEventListener('click', () => setExamChecks(v => ['rbi', 'int_ndb', 'hold_ndb'].includes(v)));
+    $('btn-ex-vor').addEventListener('click', () => setExamChecks(v => ['int_vor', 'hold_vor'].includes(v)));
+    $('btn-ex-clear').addEventListener('click', () => setExamChecks(() => false));
+
+    $('exam-count-seg').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+      $('exam-count-seg').querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.exam.count = Number(b.dataset.count);
+    }));
+    $('exam-timer-seg').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+      $('exam-timer-seg').querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.exam.timerMode = b.dataset.etimer;
+    }));
+    $('btn-start-exam').addEventListener('click', startExam);
+    $('btn-exam-next').addEventListener('click', () => commitExamAnswer(false));
+    $('btn-abort-exam').addEventListener('click', () => switchMode('exam'));
+    $('btn-new-exam').addEventListener('click', () => switchMode('exam'));
+    $('review-filter-seg').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+      $('review-filter-seg').querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.exam.reviewFilter = b.dataset.rfilter;
+      renderReviewChips();
+    }));
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', e => {
+      if (state.mode === 'exam') {
+        if (!state.exam.active) return;
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          const btn = $('exam-options-grid').querySelector(`[data-idx="${Number(e.key) - 1}"]`);
+          if (btn) btn.click();
+        } else if (e.key === 'Enter' && !$('btn-exam-next').disabled) {
+          commitExamAnswer(false);
+        }
+        return;
+      }
+      if (['1', '2', '3', '4'].includes(e.key) && !state.practice.answered) {
+        const btn = $('options-grid').querySelector(`[data-idx="${Number(e.key) - 1}"]`);
+        if (btn) btn.click();
+      } else if ((e.key === 'Enter' || e.key === ' ') && state.practice.answered) {
+        e.preventDefault();
+        loadPracticeQuestion();
+      } else if (e.key.toLowerCase() === 'r' && state.practice.answered) {
+        const rmiBtn = $('prac-rmi-btn');
+        if (rmiBtn) rmiBtn.click();
+        else showPracticeVisualizer(state.practice.q);
+      }
+    });
+
+    // Boot
+    renderSubfilters();
+    updateTelemetry();
+    loadPracticeQuestion();
+  </script>
+</body>
+</html>
